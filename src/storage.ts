@@ -2,11 +2,12 @@ import { supabase } from "./lib/supabase";
 import type { AppData, WishlistItem, WishlistCategory, TodoItem } from "./types";
 
 export const DEFAULT_DATA: AppData = {
-  settings: { hourlyRate: 13.90, minijobLimit: 603, visibleSections: { minijob: true, todo: true, projects: true, wishlist: true } },
+  settings: { hourlyRate: 13.90, minijobLimit: 603, visibleSections: { minijob: true, todo: true, projects: true, wishlist: true, bucketlist: true } },
   entries: [],
   todos: [],
   projects: [],
   wishlist: [{ id: "default-wishlist", name: "Wunschliste", items: [], createdAt: new Date().toISOString() }],
+  bucketlist: [{ id: "default-bucketlist", name: "Bucketlist", items: [], createdAt: new Date().toISOString() }],
 };
 
 function migrateWishlist(raw: AppData): AppData {
@@ -34,7 +35,7 @@ export async function loadRemoteData(): Promise<AppData | null> {
 
   if (error || !data) return null;
   const remote = data.data as AppData;
-  const normalized: AppData = { ...remote, todos: remote.todos ?? [], projects: remote.projects ?? [], wishlist: remote.wishlist ?? [] };
+  const normalized: AppData = { ...remote, todos: remote.todos ?? [], projects: remote.projects ?? [], wishlist: remote.wishlist ?? [], bucketlist: remote.bucketlist ?? [] };
   const withWishlist = migrateWishlist(normalized);
   return { ...withWishlist, todos: withWishlist.todos.map((t: TodoItem) => ({ ...t, status: t.status ?? (t.done ? "done" : "open") })) };
 }

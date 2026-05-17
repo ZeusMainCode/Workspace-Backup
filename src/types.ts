@@ -15,6 +15,7 @@ export interface AppSettings {
     todo: boolean;
     projects: boolean;
     wishlist: boolean;
+    bucketlist: boolean;
   };
 }
 
@@ -67,10 +68,34 @@ export interface WishlistCategory {
   createdAt: string;
 }
 
+export interface BucketlistLink {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface BucketlistItem {
+  id: string;
+  headline: string;
+  description: string;
+  links: BucketlistLink[];
+  imagePaths: string[];
+  done: boolean;
+  createdAt: string;
+}
+
+export interface BucketlistCategory {
+  id: string;
+  name: string;
+  items: BucketlistItem[];
+  createdAt: string;
+}
+
 export interface AppData {
   settings: AppSettings;
   entries: WorkEntry[];
   todos: TodoItem[];
   projects: Project[];
   wishlist: WishlistCategory[];
+  bucketlist: BucketlistCategory[];
 }
