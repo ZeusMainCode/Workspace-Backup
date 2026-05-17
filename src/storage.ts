@@ -10,19 +10,13 @@ export const DEFAULT_DATA: AppData = {
 };
 
 function migrateWishlist(raw: AppData): AppData {
-  if (!raw.wishlist || raw.wishlist.length === 0) return raw;
+  if (!raw.wishlist || raw.wishlist.length === 0) {
+    return { ...raw, wishlist: [{ id: "default-wishlist", name: "Wunschliste", items: [], createdAt: new Date().toISOString() }] };
+  }
   // If first element has no 'items' array it's the old flat format
   if (!Array.isArray((raw.wishlist[0] as unknown as WishlistCategory).items)) {
     const oldItems = raw.wishlist as unknown as WishlistItem[];
-    return {
-      ...raw,
-      wishlist: [{
-        id: "default-wishlist",
-        name: "Wunschliste",
-        items: oldItems,
-        createdAt: new Date().toISOString(),
-      }],
-    };
+    return { ...raw, wishlist: [{ id: "default-wishlist", name: "Wunschliste", items: oldItems, createdAt: new Date().toISOString() }] };
   }
   return raw;
 }
