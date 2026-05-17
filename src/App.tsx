@@ -236,6 +236,16 @@ export default function App() {
   if (!authReady) return <div className="app-loading">Wird geladen…</div>;
   if (!loggedIn) return <LoginScreen />;
 
+  function handleEditFromTable(date: string) {
+    setPrefillDate(date);
+    setMinijobTab("entry");
+  }
+
+  function handleCalendarClick(date: string) {
+    setPrefillDate(date);
+    setMinijobTab("entry");
+  }
+
   const openTodoCount = data.todos.filter((t) => !t.done).length;
   const openWishCount = data.wishlist.filter((w) => !w.bought).length;
 
