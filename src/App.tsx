@@ -54,7 +54,7 @@ function SettingsModal({
           Minijob-Grenze (€/Monat)
           <input className="form-input" value={limit} onChange={(e) => setLimit(e.target.value)} />
         </label>
-        <p className="hint" style={{ marginTop: "0.5rem" }}>Aktuelle Grenze 2025: 556 €/Monat</p>
+        <p className="hint" style={{ marginTop: "0.5rem" }}>Aktuelle Grenze 2026: 603 €/Monat</p>
         {err && <p className="form-error">{err}</p>}
         <div className="modal-actions">
           <button className="btn btn-primary" onClick={apply}>Speichern</button>

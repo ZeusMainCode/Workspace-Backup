@@ -2,7 +2,7 @@ import { supabase } from "./lib/supabase";
 import type { AppData } from "./types";
 
 export const DEFAULT_DATA: AppData = {
-  settings: { hourlyRate: 12.82, minijobLimit: 556 },
+  settings: { hourlyRate: 13.90, minijobLimit: 603 },
   entries: [],
   todos: [],
   projects: [],
