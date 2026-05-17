@@ -787,6 +787,17 @@
 /* ── Wishlist ─────────────────────────────────────────────────────────────── */
 .wishlist-page { display: flex; flex-direction: column; gap: 1.1rem; max-width: 780px; }
 
+.wish-cat-bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.wish-cat-tab { display: flex; align-items: center; gap: 0.25rem; background: var(--surface-2); border-radius: 8px; padding: 0.3rem 0.6rem; border: 2px solid transparent; transition: border-color 0.15s; }
+.wish-cat-tab.active { border-color: var(--primary); background: var(--surface); }
+.wish-cat-name { cursor: pointer; font-size: 0.9rem; font-weight: 500; display: flex; align-items: center; gap: 0.35rem; user-select: none; }
+.wish-cat-badge { background: var(--primary); color: #fff; border-radius: 99px; font-size: 0.7rem; padding: 0 0.4rem; min-width: 1.2rem; text-align: center; }
+.wish-cat-input { font-size: 0.9rem; border: none; border-bottom: 2px solid var(--primary); background: transparent; color: var(--text); outline: none; width: 120px; padding: 0; }
+.wish-cat-delete { background: none; border: none; cursor: pointer; color: var(--text-muted); font-size: 0.75rem; padding: 0 0.1rem; line-height: 1; }
+.wish-cat-delete:hover { color: var(--danger); }
+.wish-cat-add { background: none; border: 2px dashed var(--border); border-radius: 8px; padding: 0.3rem 0.75rem; font-size: 0.85rem; color: var(--text-muted); cursor: pointer; transition: border-color 0.15s, color 0.15s; }
+.wish-cat-add:hover { border-color: var(--primary); color: var(--primary); }
+
 .wish-summary {
   display: flex;
   flex-wrap: wrap;

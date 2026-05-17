@@ -57,10 +57,17 @@ export interface WishlistItem {
   createdAt: string;
 }
 
+export interface WishlistCategory {
+  id: string;
+  name: string;
+  items: WishlistItem[];
+  createdAt: string;
+}
+
 export interface AppData {
   settings: AppSettings;
   entries: WorkEntry[];
   todos: TodoItem[];
   projects: Project[];
-  wishlist: WishlistItem[];
+  wishlist: WishlistCategory[];
 }

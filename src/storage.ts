@@ -1,13 +1,31 @@
 import { supabase } from "./lib/supabase";
-import type { AppData } from "./types";
+import type { AppData, WishlistItem, WishlistCategory } from "./types";
 
 export const DEFAULT_DATA: AppData = {
   settings: { hourlyRate: 13.90, minijobLimit: 603, visibleSections: { minijob: true, todo: true, projects: true, wishlist: true } },
   entries: [],
   todos: [],
   projects: [],
-  wishlist: [],
+  wishlist: [{ id: "default-wishlist", name: "Wunschliste", items: [], createdAt: new Date().toISOString() }],
 };
+
+function migrateWishlist(raw: AppData): AppData {
+  if (!raw.wishlist || raw.wishlist.length === 0) return raw;
+  // If first element has no 'items' array it's the old flat format
+  if (!Array.isArray((raw.wishlist[0] as unknown as WishlistCategory).items)) {
+    const oldItems = raw.wishlist as unknown as WishlistItem[];
+    return {
+      ...raw,
+      wishlist: [{
+        id: "default-wishlist",
+        name: "Wunschliste",
+        items: oldItems,
+        createdAt: new Date().toISOString(),
+      }],
+    };
+  }
+  return raw;
+}
 
 // ── Remote (Supabase) ─────────────────────────────────────────────────────────
 export async function loadRemoteData(): Promise<AppData | null> {
@@ -22,7 +40,8 @@ export async function loadRemoteData(): Promise<AppData | null> {
 
   if (error || !data) return null;
   const remote = data.data as AppData;
-  return { ...remote, todos: remote.todos ?? [], projects: remote.projects ?? [], wishlist: remote.wishlist ?? [] };
+  const normalized: AppData = { ...remote, todos: remote.todos ?? [], projects: remote.projects ?? [], wishlist: remote.wishlist ?? [] };
+  return migrateWishlist(normalized);
 }
 
 export async function saveRemoteData(appData: AppData): Promise<void> {

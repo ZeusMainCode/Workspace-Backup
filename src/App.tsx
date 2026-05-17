@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import type { AppData, WorkEntry, AppSettings, TodoItem, Project, WishlistItem } from "./types";
+import type { AppData, WorkEntry, AppSettings, TodoItem, Project, WishlistCategory } from "./types";
 import { DEFAULT_DATA, saveRemoteData, loadRemoteData, exportJSON, importJSON } from "./storage";
 import { supabase } from "./lib/supabase";
 import EntryForm from "./components/EntryForm";
@@ -263,38 +263,8 @@ export default function App() {
   );
 
   // ── Wishlist handlers ─────────────────────────────────────────────────────
-  const saveWishItem = useCallback(
-    (item: WishlistItem) => {
-      setData((prev) => {
-        const wishlist = prev.wishlist.filter((w) => w.id !== item.id);
-        wishlist.push(item);
-        wishlist.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-        const next = { ...prev, wishlist };
-        update(next); return next;
-      });
-    },
-    [update]
-  );
-
-  const deleteWishItem = useCallback(
-    (id: string) => {
-      setData((prev) => { const next = { ...prev, wishlist: prev.wishlist.filter((w) => w.id !== id) }; update(next); return next; });
-    },
-    [update]
-  );
-
-  const toggleWishBought = useCallback(
-    (id: string) => {
-      setData((prev) => {
-        const next = { ...prev, wishlist: prev.wishlist.map((w) => w.id === id ? { ...w, bought: !w.bought } : w) };
-        update(next); return next;
-      });
-    },
-    [update]
-  );
-
-  const reorderWishlist = useCallback(
-    (wishlist: WishlistItem[]) => {
+  const updateWishlist = useCallback(
+    (wishlist: WishlistCategory[]) => {
       setData((prev) => { const next = { ...prev, wishlist }; update(next); return next; });
     },
     [update]
@@ -325,7 +295,7 @@ export default function App() {
   }
 
   const openTodoCount = data.todos.filter((t) => !t.done).length;
-  const openWishCount = data.wishlist.filter((w) => !w.bought).length;
+  const openWishCount = data.wishlist.reduce((sum, cat) => sum + cat.items.filter((i) => !i.bought).length, 0);
 
   function toggleDark() {
     const next = !darkMode;
@@ -527,11 +497,8 @@ export default function App() {
             </header>
             <main className="app-main">
               <WishlistView
-                items={data.wishlist}
-                onSave={saveWishItem}
-                onDelete={deleteWishItem}
-                onToggleBought={toggleWishBought}
-                onReorder={reorderWishlist}
+                categories={data.wishlist}
+                onUpdate={updateWishlist}
               />
             </main>
           </>
