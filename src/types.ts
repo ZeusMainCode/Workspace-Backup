@@ -1,0 +1,60 @@
+export interface WorkEntry {
+  date: string; // YYYY-MM-DD
+  start: string; // HH:MM
+  end: string; // HH:MM
+  pauseMin: number;
+  hours: number;
+  earnings: number;
+}
+
+export interface AppSettings {
+  hourlyRate: number;
+  minijobLimit: number;
+}
+
+export interface TodoItem {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: string;
+}
+
+export interface ProjectTask {
+  id: string;
+  text: string;
+  done: boolean;
+}
+
+export interface ProjectLink {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  color: string; // accent hex color
+  imagePaths: string[]; // e.g. "/project-images/foto.jpg"
+  tasks: ProjectTask[];
+  links: ProjectLink[];
+  createdAt: string;
+}
+
+export interface WishlistItem {
+  id: string;
+  name: string;
+  price: number | null;
+  url: string;
+  bought: boolean;
+  createdAt: string;
+}
+
+export interface AppData {
+  settings: AppSettings;
+  entries: WorkEntry[];
+  todos: TodoItem[];
+  projects: Project[];
+  wishlist: WishlistItem[];
+}
