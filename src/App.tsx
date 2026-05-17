@@ -62,7 +62,7 @@ function SettingsModal({ settings, onSave, onClose }: { settings: AppSettings; o
 }
 
 function GlobalSettingsModal({ settings, onSave, onClose }: { settings: AppSettings; onSave: (s: AppSettings) => void; onClose: () => void }) {
-  const [visible, setVisible] = useState({ ...settings.visibleSections });
+  const [visible, setVisible] = useState(settings.visibleSections ?? { minijob: true, todo: true, projects: true, wishlist: true });
 
   function toggleSection(key: keyof typeof visible) {
     const next = { ...visible, [key]: !visible[key] };
