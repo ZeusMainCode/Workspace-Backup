@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import type { AppData, WorkEntry, AppSettings, TodoItem, Project, WishlistCategory } from "./types";
+import type { AppData, WorkEntry, AppSettings, TodoItem, TodoStatus, Project, WishlistCategory } from "./types";
 import { DEFAULT_DATA, saveRemoteData, loadRemoteData, exportJSON, importJSON } from "./storage";
 import { supabase } from "./lib/supabase";
 import EntryForm from "./components/EntryForm";
@@ -204,16 +204,16 @@ export default function App() {
   // ── Todo handlers ─────────────────────────────────────────────────────────
   const addTodo = useCallback(
     (text: string) => {
-      const item: TodoItem = { id: crypto.randomUUID(), text, done: false, createdAt: new Date().toISOString() };
+      const item: TodoItem = { id: crypto.randomUUID(), text, done: false, status: "open", createdAt: new Date().toISOString() };
       setData((prev) => { const next = { ...prev, todos: [item, ...prev.todos] }; update(next); return next; });
     },
     [update]
   );
 
-  const toggleTodo = useCallback(
-    (id: string) => {
+  const setTodoStatus = useCallback(
+    (id: string, status: TodoStatus) => {
       setData((prev) => {
-        const next = { ...prev, todos: prev.todos.map((t) => t.id === id ? { ...t, done: !t.done } : t) };
+        const next = { ...prev, todos: prev.todos.map((t) => t.id === id ? { ...t, status, done: status === "done" } : t) };
         update(next); return next;
       });
     },
@@ -238,7 +238,7 @@ export default function App() {
   );
 
   const clearDoneTodos = useCallback(() => {
-    setData((prev) => { const next = { ...prev, todos: prev.todos.filter((t) => !t.done) }; update(next); return next; });
+    setData((prev) => { const next = { ...prev, todos: prev.todos.filter((t) => t.status !== "done") }; update(next); return next; });
   }, [update]);
 
   // ── Project handlers ──────────────────────────────────────────────────────
@@ -294,7 +294,7 @@ export default function App() {
     if (first) setSection(first);
   }
 
-  const openTodoCount = data.todos.filter((t) => !t.done).length;
+  const openTodoCount = data.todos.filter((t) => t.status !== "done").length;
   const openWishCount = data.wishlist.reduce((sum, cat) => sum + cat.items.filter((i) => !i.bought).length, 0);
 
   function toggleDark() {
@@ -471,7 +471,7 @@ export default function App() {
               <TodoList
                 todos={data.todos}
                 onAdd={addTodo}
-                onToggle={toggleTodo}
+                onSetStatus={setTodoStatus}
                 onEdit={editTodo}
                 onDelete={deleteTodo}
                 onClearDone={clearDoneTodos}

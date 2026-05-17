@@ -18,10 +18,13 @@ export interface AppSettings {
   };
 }
 
+export type TodoStatus = "open" | "in_progress" | "done";
+
 export interface TodoItem {
   id: string;
   text: string;
   done: boolean;
+  status: TodoStatus;
   createdAt: string;
 }
 
