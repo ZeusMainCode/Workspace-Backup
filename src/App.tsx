@@ -9,7 +9,11 @@ import TodoList from "./components/TodoList";
 import ProjectsView from "./components/ProjectsView";
 import WishlistView from "./components/WishlistView";
 import LoginScreen from "./components/LoginScreen";
+import SetPasswordScreen from "./components/SetPasswordScreen";
 import "./App.css";
+
+// Captured before Supabase clears the hash
+const isInviteLink = window.location.hash.includes("type=invite");
 
 type Section = "minijob" | "todo" | "projects" | "wishlist";
 type MinijobTab = "entry" | "table" | "calendar";
@@ -72,6 +76,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
   const [syncState, setSyncState] = useState<"idle" | "saving" | "error">("idle");
+  const [needsPasswordSet, setNeedsPasswordSet] = useState(isInviteLink);
 
   // Auth listener
   useEffect(() => {
@@ -234,6 +239,7 @@ export default function App() {
 
   // ── Early returns (after all hooks) ──────────────────────────────────────
   if (!authReady) return <div className="app-loading">Wird geladen…</div>;
+  if (needsPasswordSet && loggedIn) return <SetPasswordScreen onDone={() => setNeedsPasswordSet(false)} />;
   if (!loggedIn) return <LoginScreen />;
 
   function handleEditFromTable(date: string) {
