@@ -29,11 +29,12 @@ export async function saveRemoteData(appData: AppData): Promise<void> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return;
 
-  await supabase.from("user_data").upsert({
+  const { error } = await supabase.from("user_data").upsert({
     user_id: user.id,
     data: appData,
     updated_at: new Date().toISOString(),
   });
+  if (error) throw error;
 }
 
 // ── Export / Import ───────────────────────────────────────────────────────────

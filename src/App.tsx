@@ -134,7 +134,7 @@ export default function App() {
     setSyncState("saving");
     saveRemoteData(next)
       .then(() => setSyncState("idle"))
-      .catch(() => setSyncState("error"));
+      .catch((err) => { console.error("Supabase save error:", err); setSyncState("error"); });
   }, []);
 
   // ── Minijob handlers ──────────────────────────────────────────────────────
