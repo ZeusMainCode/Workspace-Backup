@@ -1,12 +1,14 @@
 import { useState, useCallback, useEffect } from "react";
 import type { AppData, WorkEntry, AppSettings, TodoItem, Project, WishlistItem } from "./types";
-import { loadData, saveData, exportJSON, importJSON } from "./storage";
+import { loadLocalData, saveLocalData, saveRemoteData, loadRemoteData, exportJSON, importJSON } from "./storage";
+import { supabase } from "./lib/supabase";
 import EntryForm from "./components/EntryForm";
 import TableView from "./components/TableView";
 import CalendarView from "./components/CalendarView";
 import TodoList from "./components/TodoList";
 import ProjectsView from "./components/ProjectsView";
 import WishlistView from "./components/WishlistView";
+import LoginScreen from "./components/LoginScreen";
 import "./App.css";
 
 type Section = "minijob" | "todo" | "projects" | "wishlist";
@@ -60,21 +62,54 @@ function SettingsModal({
 }
 
 export default function App() {
-  const [data, setData] = useState<AppData>(() => loadData());
+  const [data, setData] = useState<AppData>(() => loadLocalData());
   const [section, setSection] = useState<Section>("minijob");
   const [minijobTab, setMinijobTab] = useState<MinijobTab>("entry");
   const [showSettings, setShowSettings] = useState(false);
   const [prefillDate, setPrefillDate] = useState<string | undefined>();
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("theme") === "dark");
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [syncState, setSyncState] = useState<"idle" | "saving" | "error">("idle");
 
+  // Auth listener
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", darkMode ? "dark" : "");
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setLoggedIn(!!session);
+      setAuthReady(true);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setLoggedIn(!!session);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
+
+  // Load remote data after login
+  useEffect(() => {
+    if (!loggedIn) return;
+    loadRemoteData().then((remote) => {
+      if (remote) {
+        setData(remote);
+        saveLocalData(remote);
+      }
+    });
+  }, [loggedIn]);
+
+  if (!authReady) return <div className="app-loading">Wird geladen…</div>;
+  if (!loggedIn) return <LoginScreen />;
 
   function update(next: AppData) {
     setData(next);
-    saveData(next);
+    saveLocalData(next);
+    setSyncState("saving");
+    saveRemoteData(next)
+      .then(() => setSyncState("idle"))
+      .catch(() => setSyncState("error"));
   }
 
   function toggleDark() {
@@ -265,6 +300,13 @@ export default function App() {
         </nav>
 
         <div className="sidebar-bottom">
+          {sidebarOpen && (
+            <div className="sync-indicator">
+              {syncState === "saving" && <span className="sync-saving">↑ Speichern…</span>}
+              {syncState === "error"  && <span className="sync-error">⚠ Sync fehlgeschlagen</span>}
+              {syncState === "idle"   && <span className="sync-ok">✓ Synchronisiert</span>}
+            </div>
+          )}
           <button className="sidebar-item" onClick={toggleDark} title="Dark Mode umschalten">
             <span className="sidebar-icon">{darkMode ? "☀️" : "🌙"}</span>
             {sidebarOpen && <span className="sidebar-label">{darkMode ? "Light Mode" : "Dark Mode"}</span>}
@@ -272,6 +314,10 @@ export default function App() {
           <button className="sidebar-item" onClick={() => setShowSettings(true)} title="Einstellungen">
             <span className="sidebar-icon">⚙️</span>
             {sidebarOpen && <span className="sidebar-label">Einstellungen</span>}
+          </button>
+          <button className="sidebar-item" onClick={() => supabase.auth.signOut()} title="Abmelden">
+            <span className="sidebar-icon">🚪</span>
+            {sidebarOpen && <span className="sidebar-label">Abmelden</span>}
           </button>
         </div>
       </aside>

@@ -1,6 +1,7 @@
+import { supabase } from "./lib/supabase";
 import type { AppData } from "./types";
 
-const STORAGE_KEY = "minijob-tracker-data";
+const LOCAL_KEY = "minijob-tracker-data";
 
 const DEFAULT_DATA: AppData = {
   settings: { hourlyRate: 12.82, minijobLimit: 556 },
@@ -10,9 +11,10 @@ const DEFAULT_DATA: AppData = {
   wishlist: [],
 };
 
-export function loadData(): AppData {
+// ── Local (cache) ─────────────────────────────────────────────────────────────
+export function loadLocalData(): AppData {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(LOCAL_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AppData;
       return { todos: [], projects: [], wishlist: [], ...parsed };
@@ -21,14 +23,39 @@ export function loadData(): AppData {
   return structuredClone(DEFAULT_DATA);
 }
 
-export function saveData(data: AppData): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+export function saveLocalData(data: AppData): void {
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
 }
 
-export function exportJSON(data: AppData): void {
-  const blob = new Blob([JSON.stringify(data, null, 2)], {
-    type: "application/json",
+// ── Remote (Supabase) ─────────────────────────────────────────────────────────
+export async function loadRemoteData(): Promise<AppData | null> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from("user_data")
+    .select("data")
+    .eq("user_id", user.id)
+    .single();
+
+  if (error || !data) return null;
+  return { todos: [], projects: [], wishlist: [], ...data.data } as AppData;
+}
+
+export async function saveRemoteData(appData: AppData): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return;
+
+  await supabase.from("user_data").upsert({
+    user_id: user.id,
+    data: appData,
+    updated_at: new Date().toISOString(),
   });
+}
+
+// ── Export / Import ───────────────────────────────────────────────────────────
+export function exportJSON(data: AppData): void {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
