@@ -1,31 +1,13 @@
 import { supabase } from "./lib/supabase";
 import type { AppData } from "./types";
 
-const LOCAL_KEY = "minijob-tracker-data";
-
-const DEFAULT_DATA: AppData = {
+export const DEFAULT_DATA: AppData = {
   settings: { hourlyRate: 12.82, minijobLimit: 556 },
   entries: [],
   todos: [],
   projects: [],
   wishlist: [],
 };
-
-// ── Local (cache) ─────────────────────────────────────────────────────────────
-export function loadLocalData(): AppData {
-  try {
-    const raw = localStorage.getItem(LOCAL_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as AppData;
-      return { ...parsed, todos: parsed.todos ?? [], projects: parsed.projects ?? [], wishlist: parsed.wishlist ?? [] };
-    }
-  } catch {}
-  return structuredClone(DEFAULT_DATA);
-}
-
-export function saveLocalData(data: AppData): void {
-  localStorage.setItem(LOCAL_KEY, JSON.stringify(data));
-}
 
 // ── Remote (Supabase) ─────────────────────────────────────────────────────────
 export async function loadRemoteData(): Promise<AppData | null> {

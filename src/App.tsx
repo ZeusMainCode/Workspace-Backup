@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import type { AppData, WorkEntry, AppSettings, TodoItem, Project, WishlistItem } from "./types";
-import { loadLocalData, saveLocalData, saveRemoteData, loadRemoteData, exportJSON, importJSON } from "./storage";
+import { DEFAULT_DATA, saveRemoteData, loadRemoteData, exportJSON, importJSON } from "./storage";
 import { supabase } from "./lib/supabase";
 import EntryForm from "./components/EntryForm";
 import TableView from "./components/TableView";
@@ -66,7 +66,8 @@ function SettingsModal({
 }
 
 export default function App() {
-  const [data, setData] = useState<AppData>(() => loadLocalData());
+  const [data, setData] = useState<AppData>(DEFAULT_DATA);
+  const [dataReady, setDataReady] = useState(false);
   const [section, setSection] = useState<Section>("minijob");
   const [minijobTab, setMinijobTab] = useState<MinijobTab>("entry");
   const [showSettings, setShowSettings] = useState(false);
@@ -98,17 +99,14 @@ export default function App() {
   useEffect(() => {
     if (!loggedIn) return;
     loadRemoteData().then((remote) => {
-      if (remote) {
-        setData(remote);
-        saveLocalData(remote);
-      }
+      if (remote) setData(remote);
+      setDataReady(true);
     });
   }, [loggedIn]);
 
   // ── update (defined before useCallbacks) ─────────────────────────────────
   const update = useCallback((next: AppData) => {
     setData(next);
-    saveLocalData(next);
     setSyncState("saving");
     saveRemoteData(next)
       .then(() => setSyncState("idle"))
@@ -239,8 +237,9 @@ export default function App() {
 
   // ── Early returns (after all hooks) ──────────────────────────────────────
   if (!authReady) return <div className="app-loading">Wird geladen…</div>;
-  if (needsPasswordSet && loggedIn) return <SetPasswordScreen onDone={() => setNeedsPasswordSet(false)} />;
   if (!loggedIn) return <LoginScreen />;
+  if (needsPasswordSet) return <SetPasswordScreen onDone={() => setNeedsPasswordSet(false)} />;
+  if (!dataReady) return <div className="app-loading">Daten werden geladen…</div>;
 
   function handleEditFromTable(date: string) {
     setPrefillDate(date);
