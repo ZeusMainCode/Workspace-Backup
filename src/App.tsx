@@ -379,7 +379,7 @@ export default function App() {
             <span className="sidebar-icon">{darkMode ? "☀️" : "🌙"}</span>
             {sidebarOpen && <span className="sidebar-label">{darkMode ? "Light Mode" : "Dark Mode"}</span>}
           </button>
-          <button className="sidebar-item" onClick={() => setShowSettings(true)} title="Einstellungen">
+          <button className="sidebar-item" title="Einstellungen" disabled>
             <span className="sidebar-icon">⚙️</span>
             {sidebarOpen && <span className="sidebar-label">Einstellungen</span>}
           </button>
@@ -399,6 +399,7 @@ export default function App() {
                 <h1 className="topbar-title">💼 Minijob Tracker</h1>
               </div>
               <div className="topbar-right">
+                <button className="btn btn-ghost btn-sm" onClick={() => setShowSettings(true)}>⚙️ Einstellungen</button>
                 <button className="btn btn-ghost btn-sm" onClick={() => exportJSON(data)}>⬇ Export</button>
                 <label className="btn btn-ghost btn-sm" style={{ cursor: "pointer" }}>
                   ⬆ Import
