@@ -104,6 +104,30 @@ export default function App() {
     });
   }, [loggedIn]);
 
+  // Realtime sync across devices
+  useEffect(() => {
+    if (!loggedIn) return;
+
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (!user) return;
+      channel = supabase
+        .channel("user_data_realtime")
+        .on(
+          "postgres_changes",
+          { event: "UPDATE", schema: "public", table: "user_data", filter: `user_id=eq.${user.id}` },
+          (payload) => {
+            const remote = (payload.new as { data: AppData }).data;
+            if (remote) setData({ ...remote, todos: remote.todos ?? [], projects: remote.projects ?? [], wishlist: remote.wishlist ?? [] });
+          }
+        )
+        .subscribe();
+    });
+
+    return () => { if (channel) supabase.removeChannel(channel); };
+  }, [loggedIn]);
+
   // ── update (defined before useCallbacks) ─────────────────────────────────
   const update = useCallback((next: AppData) => {
     setData(next);
