@@ -6,20 +6,38 @@ interface Props {
   onAdd: (text: string) => void;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
+  onEdit: (id: string, text: string) => void;
   onClearDone: () => void;
 }
 
 type Filter = "all" | "open" | "done";
 
-export default function TodoList({ todos, onAdd, onToggle, onDelete, onClearDone }: Props) {
+export default function TodoList({ todos, onAdd, onToggle, onDelete, onEdit, onClearDone }: Props) {
   const [input, setInput] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editText, setEditText] = useState("");
 
   function handleAdd() {
     const text = input.trim();
     if (!text) return;
     onAdd(text);
     setInput("");
+  }
+
+  function startEdit(item: TodoItem) {
+    setEditingId(item.id);
+    setEditText(item.text);
+  }
+
+  function commitEdit(id: string) {
+    const text = editText.trim();
+    if (text) onEdit(id, text);
+    setEditingId(null);
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
   }
 
   const filtered = todos.filter((t) => {
@@ -92,7 +110,23 @@ export default function TodoList({ todos, onAdd, onToggle, onDelete, onClearDone
                 >
                   {item.done ? "✓" : ""}
                 </button>
-                <span className="todo-text">{item.text}</span>
+                {editingId === item.id ? (
+                  <input
+                    className="todo-edit-input"
+                    value={editText}
+                    autoFocus
+                    onChange={(e) => setEditText(e.target.value)}
+                    onBlur={() => commitEdit(item.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") commitEdit(item.id);
+                      if (e.key === "Escape") cancelEdit();
+                    }}
+                  />
+                ) : (
+                  <span className="todo-text" onClick={() => startEdit(item)} title="Klicken zum Bearbeiten">
+                    {item.text}
+                  </span>
+                )}
                 <button
                   className="btn-icon danger todo-delete"
                   onClick={() => onDelete(item.id)}

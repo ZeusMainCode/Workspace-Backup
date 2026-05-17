@@ -189,6 +189,16 @@ export default function App() {
     [update]
   );
 
+  const editTodo = useCallback(
+    (id: string, text: string) => {
+      setData((prev) => {
+        const next = { ...prev, todos: prev.todos.map((t) => t.id === id ? { ...t, text } : t) };
+        update(next); return next;
+      });
+    },
+    [update]
+  );
+
   const deleteTodo = useCallback(
     (id: string) => {
       setData((prev) => { const next = { ...prev, todos: prev.todos.filter((t) => t.id !== id) }; update(next); return next; });
@@ -444,6 +454,7 @@ export default function App() {
                 todos={data.todos}
                 onAdd={addTodo}
                 onToggle={toggleTodo}
+                onEdit={editTodo}
                 onDelete={deleteTodo}
                 onClearDone={clearDoneTodos}
               />
