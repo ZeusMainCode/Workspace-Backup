@@ -17,7 +17,7 @@ export function loadLocalData(): AppData {
     const raw = localStorage.getItem(LOCAL_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AppData;
-      return { todos: [], projects: [], wishlist: [], ...parsed };
+      return { ...parsed, todos: parsed.todos ?? [], projects: parsed.projects ?? [], wishlist: parsed.wishlist ?? [] };
     }
   } catch {}
   return structuredClone(DEFAULT_DATA);
@@ -39,7 +39,8 @@ export async function loadRemoteData(): Promise<AppData | null> {
     .single();
 
   if (error || !data) return null;
-  return { todos: [], projects: [], wishlist: [], ...data.data } as AppData;
+  const remote = data.data as AppData;
+  return { ...remote, todos: remote.todos ?? [], projects: remote.projects ?? [], wishlist: remote.wishlist ?? [] };
 }
 
 export async function saveRemoteData(appData: AppData): Promise<void> {

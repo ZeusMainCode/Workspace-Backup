@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Project, ProjectTask, ProjectLink } from "../types";
+import type { Project, ProjectTask } from "../types";
 
 const ACCENT_COLORS = [
   "#1976D2", "#7B1FA2", "#388E3C", "#E64A19",
