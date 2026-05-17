@@ -25,43 +25,23 @@ const SECTION_LABELS: Record<string, string> = {
   wishlist: "🎁 Wunschliste",
 };
 
-function SettingsModal({
-  settings,
-  onSave,
-  onClose,
-}: {
-  settings: AppSettings;
-  onSave: (s: AppSettings) => void;
-  onClose: () => void;
-}) {
+function SettingsModal({ settings, onSave, onClose }: { settings: AppSettings; onSave: (s: AppSettings) => void; onClose: () => void }) {
   const [rate, setRate] = useState(String(settings.hourlyRate));
   const [limit, setLimit] = useState(String(settings.minijobLimit));
-  const [visible, setVisible] = useState({ ...settings.visibleSections });
   const [err, setErr] = useState("");
-
-  function toggleSection(key: keyof typeof visible) {
-    const next = { ...visible, [key]: !visible[key] };
-    const anyVisible = Object.values(next).some(Boolean);
-    if (!anyVisible) return; // mindestens einer muss sichtbar bleiben
-    setVisible(next);
-  }
 
   function apply() {
     const r = parseFloat(rate.replace(",", "."));
     const l = parseFloat(limit.replace(",", "."));
-    if (isNaN(r) || r <= 0 || isNaN(l) || l <= 0) {
-      setErr("Bitte gültige positive Zahlen eingeben.");
-      return;
-    }
-    onSave({ hourlyRate: r, minijobLimit: l, visibleSections: visible });
+    if (isNaN(r) || r <= 0 || isNaN(l) || l <= 0) { setErr("Bitte gültige positive Zahlen eingeben."); return; }
+    onSave({ ...settings, hourlyRate: r, minijobLimit: l });
     onClose();
   }
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2 className="modal-title">Einstellungen</h2>
-
+        <h2 className="modal-title">Minijob Einstellungen</h2>
         <label className="form-label">
           Stundenlohn (€/h)
           <input className="form-input" value={rate} onChange={(e) => setRate(e.target.value)} />
@@ -71,22 +51,40 @@ function SettingsModal({
           <input className="form-input" value={limit} onChange={(e) => setLimit(e.target.value)} />
         </label>
         <p className="hint" style={{ marginTop: "0.5rem" }}>Aktuelle Grenze 2026: 603 €/Monat</p>
+        {err && <p className="form-error">{err}</p>}
+        <div className="modal-actions">
+          <button className="btn btn-primary" onClick={apply}>Speichern</button>
+          <button className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
-        <p className="form-label" style={{ marginTop: "1.25rem", marginBottom: "0.5rem" }}>Sichtbare Tabs</p>
+function GlobalSettingsModal({ settings, onSave, onClose }: { settings: AppSettings; onSave: (s: AppSettings) => void; onClose: () => void }) {
+  const [visible, setVisible] = useState({ ...settings.visibleSections });
+
+  function toggleSection(key: keyof typeof visible) {
+    const next = { ...visible, [key]: !visible[key] };
+    if (!Object.values(next).some(Boolean)) return;
+    setVisible(next);
+  }
+
+  function apply() { onSave({ ...settings, visibleSections: visible }); onClose(); }
+
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <h2 className="modal-title">Einstellungen</h2>
+        <p className="form-label" style={{ marginBottom: "0.5rem" }}>Sichtbare Tabs</p>
         <div className="settings-sections">
           {(Object.keys(visible) as Array<keyof typeof visible>).map((key) => (
             <label key={key} className="settings-section-row">
-              <input
-                type="checkbox"
-                checked={visible[key]}
-                onChange={() => toggleSection(key)}
-              />
+              <input type="checkbox" checked={visible[key]} onChange={() => toggleSection(key)} />
               <span>{SECTION_LABELS[key]}</span>
             </label>
           ))}
         </div>
-
-        {err && <p className="form-error">{err}</p>}
         <div className="modal-actions">
           <button className="btn btn-primary" onClick={apply}>Speichern</button>
           <button className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
@@ -102,6 +100,7 @@ export default function App() {
   const [section, setSection] = useState<Section>("minijob");
   const [minijobTab, setMinijobTab] = useState<MinijobTab>("entry");
   const [showSettings, setShowSettings] = useState(false);
+  const [showGlobalSettings, setShowGlobalSettings] = useState(false);
   const [prefillDate, setPrefillDate] = useState<string | undefined>();
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("theme") === "dark");
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -396,7 +395,7 @@ export default function App() {
             <span className="sidebar-icon">{darkMode ? "☀️" : "🌙"}</span>
             {sidebarOpen && <span className="sidebar-label">{darkMode ? "Light Mode" : "Dark Mode"}</span>}
           </button>
-          <button className="sidebar-item" title="Einstellungen" disabled>
+          <button className="sidebar-item" title="Einstellungen" onClick={() => setShowGlobalSettings(true)}>
             <span className="sidebar-icon">⚙️</span>
             {sidebarOpen && <span className="sidebar-label">Einstellungen</span>}
           </button>
@@ -510,6 +509,13 @@ export default function App() {
           settings={data.settings}
           onSave={saveSettings}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+      {showGlobalSettings && (
+        <GlobalSettingsModal
+          settings={data.settings}
+          onSave={saveSettings}
+          onClose={() => setShowGlobalSettings(false)}
         />
       )}
     </div>
