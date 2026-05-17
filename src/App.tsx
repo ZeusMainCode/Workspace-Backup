@@ -62,7 +62,13 @@ function SettingsModal({ settings, onSave, onClose }: { settings: AppSettings; o
 }
 
 function GlobalSettingsModal({ settings, onSave, onClose }: { settings: AppSettings; onSave: (s: AppSettings) => void; onClose: () => void }) {
-  const [visible, setVisible] = useState(settings.visibleSections ?? { minijob: true, todo: true, projects: true, wishlist: true });
+  const sv = settings.visibleSections;
+  const [visible, setVisible] = useState({
+    minijob:  sv?.minijob  ?? true,
+    todo:     sv?.todo     ?? true,
+    projects: sv?.projects ?? true,
+    wishlist: sv?.wishlist ?? true,
+  });
 
   function toggleSection(key: keyof typeof visible) {
     const next = { ...visible, [key]: !visible[key] };
@@ -285,7 +291,8 @@ export default function App() {
     setMinijobTab("entry");
   }
 
-  const vs = data.settings.visibleSections ?? { minijob: true, todo: true, projects: true, wishlist: true };
+  const _sv = data.settings.visibleSections;
+  const vs = { minijob: _sv?.minijob ?? true, todo: _sv?.todo ?? true, projects: _sv?.projects ?? true, wishlist: _sv?.wishlist ?? true };
 
   // If current section was hidden, jump to first visible one
   if (!vs[section]) {
