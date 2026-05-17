@@ -10,6 +10,12 @@ export interface WorkEntry {
 export interface AppSettings {
   hourlyRate: number;
   minijobLimit: number;
+  visibleSections: {
+    minijob: boolean;
+    todo: boolean;
+    projects: boolean;
+    wishlist: boolean;
+  };
 }
 
 export interface TodoItem {

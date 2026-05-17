@@ -18,6 +18,13 @@ const isInviteLink = window.location.hash.includes("type=invite");
 type Section = "minijob" | "todo" | "projects" | "wishlist";
 type MinijobTab = "entry" | "table" | "calendar";
 
+const SECTION_LABELS: Record<string, string> = {
+  minijob: "💼 Minijob",
+  todo: "✅ To-Do Liste",
+  projects: "🗂️ Projekte",
+  wishlist: "🎁 Wunschliste",
+};
+
 function SettingsModal({
   settings,
   onSave,
@@ -29,7 +36,15 @@ function SettingsModal({
 }) {
   const [rate, setRate] = useState(String(settings.hourlyRate));
   const [limit, setLimit] = useState(String(settings.minijobLimit));
+  const [visible, setVisible] = useState({ ...settings.visibleSections });
   const [err, setErr] = useState("");
+
+  function toggleSection(key: keyof typeof visible) {
+    const next = { ...visible, [key]: !visible[key] };
+    const anyVisible = Object.values(next).some(Boolean);
+    if (!anyVisible) return; // mindestens einer muss sichtbar bleiben
+    setVisible(next);
+  }
 
   function apply() {
     const r = parseFloat(rate.replace(",", "."));
@@ -38,7 +53,7 @@ function SettingsModal({
       setErr("Bitte gültige positive Zahlen eingeben.");
       return;
     }
-    onSave({ hourlyRate: r, minijobLimit: l });
+    onSave({ hourlyRate: r, minijobLimit: l, visibleSections: visible });
     onClose();
   }
 
@@ -46,6 +61,7 @@ function SettingsModal({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <h2 className="modal-title">Einstellungen</h2>
+
         <label className="form-label">
           Stundenlohn (€/h)
           <input className="form-input" value={rate} onChange={(e) => setRate(e.target.value)} />
@@ -55,6 +71,21 @@ function SettingsModal({
           <input className="form-input" value={limit} onChange={(e) => setLimit(e.target.value)} />
         </label>
         <p className="hint" style={{ marginTop: "0.5rem" }}>Aktuelle Grenze 2026: 603 €/Monat</p>
+
+        <p className="form-label" style={{ marginTop: "1.25rem", marginBottom: "0.5rem" }}>Sichtbare Tabs</p>
+        <div className="settings-sections">
+          {(Object.keys(visible) as Array<keyof typeof visible>).map((key) => (
+            <label key={key} className="settings-section-row">
+              <input
+                type="checkbox"
+                checked={visible[key]}
+                onChange={() => toggleSection(key)}
+              />
+              <span>{SECTION_LABELS[key]}</span>
+            </label>
+          ))}
+        </div>
+
         {err && <p className="form-error">{err}</p>}
         <div className="modal-actions">
           <button className="btn btn-primary" onClick={apply}>Speichern</button>
@@ -285,6 +316,14 @@ export default function App() {
     setMinijobTab("entry");
   }
 
+  const vs = data.settings.visibleSections ?? { minijob: true, todo: true, projects: true, wishlist: true };
+
+  // If current section was hidden, jump to first visible one
+  if (!vs[section]) {
+    const first = (["minijob", "todo", "projects", "wishlist"] as Section[]).find((s) => vs[s]);
+    if (first) setSection(first);
+  }
+
   const openTodoCount = data.todos.filter((t) => !t.done).length;
   const openWishCount = data.wishlist.filter((w) => !w.bought).length;
 
@@ -319,52 +358,60 @@ export default function App() {
         </div>
 
         <nav className="sidebar-nav">
-          <button
-            className={`sidebar-item ${section === "minijob" ? "active" : ""}`}
-            onClick={() => setSection("minijob")}
-            title="Minijob Tracker"
-          >
-            <span className="sidebar-icon">💼</span>
-            {sidebarOpen && <span className="sidebar-label">Minijob</span>}
-          </button>
+          {vs.minijob && (
+            <button
+              className={`sidebar-item ${section === "minijob" ? "active" : ""}`}
+              onClick={() => setSection("minijob")}
+              title="Minijob Tracker"
+            >
+              <span className="sidebar-icon">💼</span>
+              {sidebarOpen && <span className="sidebar-label">Minijob</span>}
+            </button>
+          )}
 
-          <button
-            className={`sidebar-item ${section === "todo" ? "active" : ""}`}
-            onClick={() => setSection("todo")}
-            title="To-Do Liste"
-          >
-            <span className="sidebar-icon">✅</span>
-            {sidebarOpen && <span className="sidebar-label">To-Do Liste</span>}
-            {openTodoCount > 0 && (
-              <span className="sidebar-badge">{openTodoCount}</span>
-            )}
-          </button>
+          {vs.todo && (
+            <button
+              className={`sidebar-item ${section === "todo" ? "active" : ""}`}
+              onClick={() => setSection("todo")}
+              title="To-Do Liste"
+            >
+              <span className="sidebar-icon">✅</span>
+              {sidebarOpen && <span className="sidebar-label">To-Do Liste</span>}
+              {openTodoCount > 0 && (
+                <span className="sidebar-badge">{openTodoCount}</span>
+              )}
+            </button>
+          )}
 
-          <button
-            className={`sidebar-item ${section === "projects" ? "active" : ""}`}
-            onClick={() => setSection("projects")}
-            title="Projekte"
-          >
-            <span className="sidebar-icon">🗂️</span>
-            {sidebarOpen && <span className="sidebar-label">Projekte</span>}
-            {data.projects.length > 0 && (
-              <span className="sidebar-badge" style={{ background: "rgba(255,255,255,0.25)" }}>
-                {data.projects.length}
-              </span>
-            )}
-          </button>
+          {vs.projects && (
+            <button
+              className={`sidebar-item ${section === "projects" ? "active" : ""}`}
+              onClick={() => setSection("projects")}
+              title="Projekte"
+            >
+              <span className="sidebar-icon">🗂️</span>
+              {sidebarOpen && <span className="sidebar-label">Projekte</span>}
+              {data.projects.length > 0 && (
+                <span className="sidebar-badge" style={{ background: "rgba(255,255,255,0.25)" }}>
+                  {data.projects.length}
+                </span>
+              )}
+            </button>
+          )}
 
-          <button
-            className={`sidebar-item ${section === "wishlist" ? "active" : ""}`}
-            onClick={() => setSection("wishlist")}
-            title="Wunschliste"
-          >
-            <span className="sidebar-icon">🎁</span>
-            {sidebarOpen && <span className="sidebar-label">Wunschliste</span>}
-            {openWishCount > 0 && (
-              <span className="sidebar-badge">{openWishCount}</span>
-            )}
-          </button>
+          {vs.wishlist && (
+            <button
+              className={`sidebar-item ${section === "wishlist" ? "active" : ""}`}
+              onClick={() => setSection("wishlist")}
+              title="Wunschliste"
+            >
+              <span className="sidebar-icon">🎁</span>
+              {sidebarOpen && <span className="sidebar-label">Wunschliste</span>}
+              {openWishCount > 0 && (
+                <span className="sidebar-badge">{openWishCount}</span>
+              )}
+            </button>
+          )}
         </nav>
 
         <div className="sidebar-bottom">
