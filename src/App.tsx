@@ -100,54 +100,150 @@ export default function App() {
     });
   }, [loggedIn]);
 
-  if (!authReady) return <div className="app-loading">Wird geladen…</div>;
-  if (!loggedIn) return <LoginScreen />;
-
-  function update(next: AppData) {
+  // ── update (defined before useCallbacks) ─────────────────────────────────
+  const update = useCallback((next: AppData) => {
     setData(next);
     saveLocalData(next);
     setSyncState("saving");
     saveRemoteData(next)
       .then(() => setSyncState("idle"))
       .catch(() => setSyncState("error"));
-  }
+  }, []);
+
+  // ── Minijob handlers ──────────────────────────────────────────────────────
+  const saveEntry = useCallback(
+    (entry: WorkEntry) => {
+      setData((prev) => {
+        const entries = prev.entries.filter((e) => e.date !== entry.date);
+        entries.push(entry);
+        entries.sort((a, b) => a.date.localeCompare(b.date));
+        const next = { ...prev, entries };
+        update(next);
+        return next;
+      });
+    },
+    [update]
+  );
+
+  const deleteEntry = useCallback(
+    (date: string) => {
+      setData((prev) => {
+        const next = { ...prev, entries: prev.entries.filter((e) => e.date !== date) };
+        update(next);
+        return next;
+      });
+    },
+    [update]
+  );
+
+  const saveSettings = useCallback(
+    (settings: AppSettings) => {
+      setData((prev) => { const next = { ...prev, settings }; update(next); return next; });
+    },
+    [update]
+  );
+
+  // ── Todo handlers ─────────────────────────────────────────────────────────
+  const addTodo = useCallback(
+    (text: string) => {
+      const item: TodoItem = { id: crypto.randomUUID(), text, done: false, createdAt: new Date().toISOString() };
+      setData((prev) => { const next = { ...prev, todos: [item, ...prev.todos] }; update(next); return next; });
+    },
+    [update]
+  );
+
+  const toggleTodo = useCallback(
+    (id: string) => {
+      setData((prev) => {
+        const next = { ...prev, todos: prev.todos.map((t) => t.id === id ? { ...t, done: !t.done } : t) };
+        update(next); return next;
+      });
+    },
+    [update]
+  );
+
+  const deleteTodo = useCallback(
+    (id: string) => {
+      setData((prev) => { const next = { ...prev, todos: prev.todos.filter((t) => t.id !== id) }; update(next); return next; });
+    },
+    [update]
+  );
+
+  const clearDoneTodos = useCallback(() => {
+    setData((prev) => { const next = { ...prev, todos: prev.todos.filter((t) => !t.done) }; update(next); return next; });
+  }, [update]);
+
+  // ── Project handlers ──────────────────────────────────────────────────────
+  const saveProject = useCallback(
+    (project: Project) => {
+      setData((prev) => {
+        const projects = prev.projects.filter((p) => p.id !== project.id);
+        projects.push(project);
+        projects.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        const next = { ...prev, projects };
+        update(next); return next;
+      });
+    },
+    [update]
+  );
+
+  const deleteProject = useCallback(
+    (id: string) => {
+      setData((prev) => { const next = { ...prev, projects: prev.projects.filter((p) => p.id !== id) }; update(next); return next; });
+    },
+    [update]
+  );
+
+  // ── Wishlist handlers ─────────────────────────────────────────────────────
+  const saveWishItem = useCallback(
+    (item: WishlistItem) => {
+      setData((prev) => {
+        const wishlist = prev.wishlist.filter((w) => w.id !== item.id);
+        wishlist.push(item);
+        wishlist.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        const next = { ...prev, wishlist };
+        update(next); return next;
+      });
+    },
+    [update]
+  );
+
+  const deleteWishItem = useCallback(
+    (id: string) => {
+      setData((prev) => { const next = { ...prev, wishlist: prev.wishlist.filter((w) => w.id !== id) }; update(next); return next; });
+    },
+    [update]
+  );
+
+  const toggleWishBought = useCallback(
+    (id: string) => {
+      setData((prev) => {
+        const next = { ...prev, wishlist: prev.wishlist.map((w) => w.id === id ? { ...w, bought: !w.bought } : w) };
+        update(next); return next;
+      });
+    },
+    [update]
+  );
+
+  const reorderWishlist = useCallback(
+    (wishlist: WishlistItem[]) => {
+      setData((prev) => { const next = { ...prev, wishlist }; update(next); return next; });
+    },
+    [update]
+  );
+
+  // ── Early returns (after all hooks) ──────────────────────────────────────
+  if (!authReady) return <div className="app-loading">Wird geladen…</div>;
+  if (!loggedIn) return <LoginScreen />;
+
+  const openTodoCount = data.todos.filter((t) => !t.done).length;
+  const openWishCount = data.wishlist.filter((w) => !w.bought).length;
 
   function toggleDark() {
     const next = !darkMode;
     setDarkMode(next);
     localStorage.setItem("theme", next ? "dark" : "light");
     document.documentElement.setAttribute("data-theme", next ? "dark" : "");
-  }
-
-  // ── Minijob handlers ──────────────────────────────────────────────────────
-  const saveEntry = useCallback(
-    (entry: WorkEntry) => {
-      const entries = data.entries.filter((e) => e.date !== entry.date);
-      entries.push(entry);
-      entries.sort((a, b) => a.date.localeCompare(b.date));
-      update({ ...data, entries });
-    },
-    [data]
-  );
-
-  const deleteEntry = useCallback(
-    (date: string) => update({ ...data, entries: data.entries.filter((e) => e.date !== date) }),
-    [data]
-  );
-
-  const saveSettings = useCallback(
-    (settings: AppSettings) => update({ ...data, settings }),
-    [data]
-  );
-
-  function handleCalendarClick(date: string) {
-    setPrefillDate(date);
-    setMinijobTab("entry");
-  }
-
-  function handleEditFromTable(date: string) {
-    setPrefillDate(date);
-    setMinijobTab("entry");
   }
 
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
@@ -161,83 +257,6 @@ export default function App() {
     }
     e.target.value = "";
   }
-
-  // ── Todo handlers ─────────────────────────────────────────────────────────
-  const addTodo = useCallback(
-    (text: string) => {
-      const item: TodoItem = {
-        id: crypto.randomUUID(),
-        text,
-        done: false,
-        createdAt: new Date().toISOString(),
-      };
-      update({ ...data, todos: [item, ...data.todos] });
-    },
-    [data]
-  );
-
-  const toggleTodo = useCallback(
-    (id: string) =>
-      update({ ...data, todos: data.todos.map((t) => t.id === id ? { ...t, done: !t.done } : t) }),
-    [data]
-  );
-
-  const deleteTodo = useCallback(
-    (id: string) => update({ ...data, todos: data.todos.filter((t) => t.id !== id) }),
-    [data]
-  );
-
-  const clearDoneTodos = useCallback(
-    () => update({ ...data, todos: data.todos.filter((t) => !t.done) }),
-    [data]
-  );
-
-  const openTodoCount = data.todos.filter((t) => !t.done).length;
-
-  // ── Project handlers ──────────────────────────────────────────────────────
-  const saveProject = useCallback(
-    (project: Project) => {
-      const projects = data.projects.filter((p) => p.id !== project.id);
-      projects.push(project);
-      projects.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-      update({ ...data, projects });
-    },
-    [data]
-  );
-
-  const deleteProject = useCallback(
-    (id: string) => update({ ...data, projects: data.projects.filter((p) => p.id !== id) }),
-    [data]
-  );
-
-  // ── Wishlist handlers ─────────────────────────────────────────────────────
-  const saveWishItem = useCallback(
-    (item: WishlistItem) => {
-      const wishlist = data.wishlist.filter((w) => w.id !== item.id);
-      wishlist.push(item);
-      wishlist.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-      update({ ...data, wishlist });
-    },
-    [data]
-  );
-
-  const deleteWishItem = useCallback(
-    (id: string) => update({ ...data, wishlist: data.wishlist.filter((w) => w.id !== id) }),
-    [data]
-  );
-
-  const toggleWishBought = useCallback(
-    (id: string) =>
-      update({ ...data, wishlist: data.wishlist.map((w) => w.id === id ? { ...w, bought: !w.bought } : w) }),
-    [data]
-  );
-
-  const reorderWishlist = useCallback(
-    (wishlist: WishlistItem[]) => update({ ...data, wishlist }),
-    [data]
-  );
-
-  const openWishCount = data.wishlist.filter((w) => !w.bought).length;
 
   return (
     <div className="app-shell">
