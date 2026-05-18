@@ -69,8 +69,8 @@ export default function TodoList({ todos, onAdd, onSetStatus, onEdit, onDelete, 
           <h2 className="section-title">To-Do Liste</h2>
           <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
             <span className="todo-count">{openCount} offen</span>
-            <button className="todo-view-btn active" onClick={() => setView("list")} title="Listenansicht">☰ Liste</button>
-            <button className="todo-view-btn" onClick={() => setView("kanban")} title="Kanban">⬛ Kanban</button>
+            <button className="todo-view-btn" onClick={() => setView("list")} title="Listenansicht">☰ Liste</button>
+            <button className="todo-view-btn active" onClick={() => setView("kanban")} title="Kanban">⬛ Kanban</button>
           </div>
         </div>
 
