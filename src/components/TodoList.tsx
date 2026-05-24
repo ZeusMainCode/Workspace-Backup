@@ -22,7 +22,12 @@ const COLUMNS: { status: TodoStatus; label: string; color: string }[] = [
 export default function TodoList({ todos, onAdd, onSetStatus, onEdit, onDelete, onClearDone }: Props) {
   const [input, setInput]       = useState("");
   const [filter, setFilter]     = useState<Filter>("all");
-  const [view, setView]         = useState<View>("list");
+  const [view, setView]         = useState<View>(() => (localStorage.getItem("todoView") as View) ?? "list");
+
+  function changeView(v: View) {
+    localStorage.setItem("todoView", v);
+    setView(v);
+  }
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText]   = useState("");
   const dragId = useRef<string | null>(null);
@@ -69,8 +74,8 @@ export default function TodoList({ todos, onAdd, onSetStatus, onEdit, onDelete, 
           <h2 className="section-title">To-Do Liste</h2>
           <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
             <span className="todo-count">{openCount} offen</span>
-            <button className="todo-view-btn" onClick={() => setView("list")} title="Listenansicht">☰ Liste</button>
-            <button className="todo-view-btn active" onClick={() => setView("kanban")} title="Kanban">⬛ Kanban</button>
+            <button className="todo-view-btn" onClick={() => changeView("list")} title="Listenansicht">☰ Liste</button>
+            <button className="todo-view-btn active" onClick={() => changeView("kanban")} title="Kanban">⬛ Kanban</button>
           </div>
         </div>
 
@@ -130,8 +135,8 @@ export default function TodoList({ todos, onAdd, onSetStatus, onEdit, onDelete, 
         <h2 className="section-title">To-Do Liste</h2>
         <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
           <span className="todo-count">{openCount} offen{doneCount > 0 ? ` · ${doneCount} erledigt` : ""}</span>
-          <button className="todo-view-btn active" onClick={() => setView("list")} title="Listenansicht">☰ Liste</button>
-          <button className="todo-view-btn" onClick={() => setView("kanban")} title="Kanban">⬛ Kanban</button>
+          <button className="todo-view-btn active" onClick={() => changeView("list")} title="Listenansicht">☰ Liste</button>
+          <button className="todo-view-btn" onClick={() => changeView("kanban")} title="Kanban">⬛ Kanban</button>
         </div>
       </div>
 
