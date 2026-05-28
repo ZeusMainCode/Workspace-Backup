@@ -8,9 +8,10 @@ interface Props {
   onSave: (entry: WorkEntry) => void;
   onDelete: (date: string) => void;
   prefillDate?: string;
+  isModal?: boolean;
 }
 
-export default function EntryForm({ settings, entries, onSave, onDelete, prefillDate }: Props) {
+export default function EntryForm({ settings, entries, onSave, onDelete, prefillDate, isModal }: Props) {
   const [date, setDate] = useState(prefillDate ?? todayISO());
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -78,8 +79,8 @@ export default function EntryForm({ settings, entries, onSave, onDelete, prefill
   const recentEntries = [...entries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);
 
   return (
-    <div className="entry-layout">
-      <div className="entry-form card">
+    <div className={isModal ? undefined : "entry-layout"}>
+      <div className={isModal ? undefined : "entry-form card"}>
         <h2 className="section-title">Arbeitseintrag</h2>
 
         <div className="form-grid">
@@ -163,7 +164,7 @@ export default function EntryForm({ settings, entries, onSave, onDelete, prefill
         </div>
       </div>
 
-      <div className="recent-panel card">
+      {!isModal && <div className="recent-panel card">
         <h3 className="section-title">Letzte Einträge</h3>
         {recentEntries.length === 0 ? (
           <p className="empty-hint">Noch keine Einträge.</p>
@@ -192,7 +193,7 @@ export default function EntryForm({ settings, entries, onSave, onDelete, prefill
           </table>
         )}
         <p className="hint">Klicken zum Bearbeiten</p>
-      </div>
+      </div>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect } from "react";
 import type { AppData, WorkEntry, AppSettings, TodoItem, TodoStatus, Project, WishlistCategory, BucketlistCategory } from "./types";
 import { DEFAULT_DATA, saveRemoteData, loadRemoteData, exportJSON, importJSON } from "./storage";
+import { todayISO } from "./utils";
 import { supabase } from "./lib/supabase";
 import EntryForm from "./components/EntryForm";
 import TableView from "./components/TableView";
@@ -17,7 +18,7 @@ import "./App.css";
 const isInviteLink = window.location.hash.includes("type=invite");
 
 type Section = "minijob" | "todo" | "projects" | "wishlist" | "bucketlist";
-type MinijobTab = "entry" | "table" | "calendar";
+type MinijobTab = "calendar" | "table";
 
 const SECTION_LABELS: Record<string, string> = {
   minijob:    "💼 Minijob",
@@ -107,10 +108,10 @@ export default function App() {
   const [data, setData] = useState<AppData>(DEFAULT_DATA);
   const [dataReady, setDataReady] = useState(false);
   const [section, setSection] = useState<Section>("minijob");
-  const [minijobTab, setMinijobTab] = useState<MinijobTab>("entry");
+  const [minijobTab, setMinijobTab] = useState<MinijobTab>("calendar");
   const [showSettings, setShowSettings] = useState(false);
   const [showGlobalSettings, setShowGlobalSettings] = useState(false);
-  const [prefillDate, setPrefillDate] = useState<string | undefined>();
+  const [entryModalDate, setEntryModalDate] = useState<string | null>(null);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("theme") === "dark");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [authReady, setAuthReady] = useState(false);
@@ -292,13 +293,11 @@ export default function App() {
   if (!dataReady) return <div className="app-loading">Daten werden geladen…</div>;
 
   function handleEditFromTable(date: string) {
-    setPrefillDate(date);
-    setMinijobTab("entry");
+    setEntryModalDate(date);
   }
 
   function handleCalendarClick(date: string) {
-    setPrefillDate(date);
-    setMinijobTab("entry");
+    setEntryModalDate(date);
   }
 
   const _sv = data.settings.visibleSections;
@@ -443,6 +442,7 @@ export default function App() {
                 <h1 className="topbar-title">💼 Minijob Tracker</h1>
               </div>
               <div className="topbar-right">
+                <button className="btn btn-primary btn-sm" onClick={() => setEntryModalDate(todayISO())}>+ Eintrag</button>
                 <button className="btn btn-ghost btn-sm" onClick={() => setShowSettings(true)}>⚙️ Einstellungen</button>
                 <button className="btn btn-ghost btn-sm" onClick={() => exportJSON(data)}>⬇ Export</button>
                 <label className="btn btn-ghost btn-sm" style={{ cursor: "pointer" }}>
@@ -453,27 +453,18 @@ export default function App() {
             </header>
 
             <nav className="tab-nav">
-              {(["entry", "table", "calendar"] as MinijobTab[]).map((t) => (
+              {(["calendar", "table"] as MinijobTab[]).map((t) => (
                 <button
                   key={t}
                   className={`tab-btn ${minijobTab === t ? "active" : ""}`}
                   onClick={() => setMinijobTab(t)}
                 >
-                  {t === "entry" ? "✏️ Eintragen" : t === "table" ? "📋 Tabelle" : "📅 Kalender"}
+                  {t === "table" ? "📋 Tabelle" : "📅 Kalender"}
                 </button>
               ))}
             </nav>
 
             <main className="app-main">
-              {minijobTab === "entry" && (
-                <EntryForm
-                  settings={data.settings}
-                  entries={data.entries}
-                  onSave={saveEntry}
-                  onDelete={deleteEntry}
-                  prefillDate={prefillDate}
-                />
-              )}
               {minijobTab === "table" && (
                 <TableView
                   settings={data.settings}
@@ -559,6 +550,24 @@ export default function App() {
           onSave={saveSettings}
           onClose={() => setShowGlobalSettings(false)}
         />
+      )}
+      {entryModalDate !== null && (
+        <div className="modal-backdrop" onClick={() => setEntryModalDate(null)}>
+          <div className="modal modal-entry" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2 className="modal-title">Arbeitseintrag</h2>
+              <button className="modal-close" onClick={() => setEntryModalDate(null)}>✕</button>
+            </div>
+            <EntryForm
+              settings={data.settings}
+              entries={data.entries}
+              onSave={(entry) => { saveEntry(entry); setEntryModalDate(null); }}
+              onDelete={(date) => { deleteEntry(date); setEntryModalDate(null); }}
+              prefillDate={entryModalDate}
+              isModal
+            />
+          </div>
+        </div>
       )}
     </div>
   );

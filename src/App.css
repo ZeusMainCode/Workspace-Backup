@@ -489,6 +489,11 @@
 .settings-section-row { display: flex; align-items: center; gap: 0.6rem; font-size: 0.95rem; cursor: pointer; }
 .modal-actions .btn-ghost { border-color: var(--border); color: var(--text); }
 .modal-actions .btn-ghost:hover { background: var(--surface-2); }
+.modal-entry { max-width: 480px; width: 95vw; }
+.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+.modal-header .modal-title { margin-bottom: 0; }
+.modal-close { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-muted); padding: 0.25rem 0.5rem; border-radius: 4px; line-height: 1; }
+.modal-close:hover { color: var(--text); background: var(--surface-2); }
 
 /* ── Misc ────────────────────────────────────────────────────────────────── */
 .hint { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.4rem; }
