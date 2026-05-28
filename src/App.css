@@ -495,6 +495,38 @@
 .modal-close { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: var(--text-muted); padding: 0.25rem 0.5rem; border-radius: 4px; line-height: 1; }
 .modal-close:hover { color: var(--text); background: var(--surface-2); }
 
+/* ── Dark mode sidebar overrides ─────────────────────────────────────────── */
+[data-theme="dark"] .sidebar {
+  background: #13151d;
+  border-right: 1px solid var(--border);
+}
+[data-theme="dark"] .sidebar-brand {
+  border-bottom-color: var(--border);
+}
+[data-theme="dark"] .sidebar-toggle {
+  color: var(--text-muted);
+}
+[data-theme="dark"] .sidebar-toggle:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+[data-theme="dark"] .sidebar-item {
+  color: var(--text-muted);
+}
+[data-theme="dark"] .sidebar-item:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+[data-theme="dark"] .sidebar-item.active {
+  background: rgba(96, 165, 250, 0.12);
+  color: var(--primary);
+}
+[data-theme="dark"] .sidebar-item.active::before {
+  background: var(--primary);
+}
+[data-theme="dark"] .sync-ok   { color: var(--success); }
+[data-theme="dark"] .sync-saving { color: var(--primary); }
+
 /* ── Misc ────────────────────────────────────────────────────────────────── */
 .hint { font-size: 0.8rem; color: var(--text-muted); margin-top: 0.4rem; }
 .empty-hint { color: var(--text-muted); font-size: 0.9rem; padding: 1.5rem 0; text-align: center; }
