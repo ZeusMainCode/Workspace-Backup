@@ -57,30 +57,25 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
     reader.decodeFromConstraints(
       { video: { facingMode: { ideal: "environment" } } },
       videoRef.current,
-      async (result, err) => {
-        if (result) {
-          const barcode = result.getText();
-          stopCamera();
-          setScanStatus("loading");
-          setScanMsg("Produkt wird geladen…");
-          try {
-            const product = await fetchByBarcode(barcode);
-            if (product) {
-              setSelectedProduct(product);
-              setScanStatus("idle");
-              setScanMsg("");
-            } else {
-              setScanStatus("error");
-              setScanMsg(`Kein Produkt für Barcode ${barcode} gefunden. Versuche die Suche.`);
-            }
-          } catch {
+      async (result) => {
+        if (!result) return; // Kein Barcode in diesem Frame — normal, ignorieren
+        const barcode = result.getText();
+        stopCamera();
+        setScanStatus("loading");
+        setScanMsg("Produkt wird geladen…");
+        try {
+          const product = await fetchByBarcode(barcode);
+          if (product) {
+            setSelectedProduct(product);
+            setScanStatus("idle");
+            setScanMsg("");
+          } else {
             setScanStatus("error");
-            setScanMsg("Fehler beim Laden des Produkts.");
+            setScanMsg(`Kein Produkt für Barcode ${barcode} gefunden. Versuche die Suche.`);
           }
-        } else if (err && err.name !== "NotFoundException") {
-          stopCamera();
+        } catch {
           setScanStatus("error");
-          setScanMsg("Scanner-Fehler. Bitte erneut versuchen.");
+          setScanMsg("Fehler beim Laden des Produkts.");
         }
       }
     ).catch(() => {
