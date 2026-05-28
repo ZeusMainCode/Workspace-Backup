@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { BrowserMultiFormatReader, NotFoundException } from "@zxing/browser";
+import { BrowserMultiFormatReader } from "@zxing/browser";
 import type { FoodEntry } from "../types";
 import type { OFFProduct } from "../foodApi";
 import { fetchByBarcode, searchFood } from "../foodApi";
@@ -78,7 +78,7 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
               setScanStatus("error");
               setScanMsg("Fehler beim Laden des Produkts.");
             }
-          } else if (err && !(err instanceof NotFoundException)) {
+          } else if (err && err.name !== "NotFoundException") {
             stopCamera();
             setScanStatus("error");
             setScanMsg("Scanner-Fehler. Bitte erneut versuchen.");
