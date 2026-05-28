@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { BrowserMultiFormatReader, NotFoundException } from "@zxing/browser";
 import type { FoodEntry } from "../types";
 import type { OFFProduct } from "../foodApi";
 import { fetchByBarcode, searchFood } from "../foodApi";
@@ -17,9 +18,8 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
   const [portionG, setPortionG]           = useState("100");
 
   // Scanner
-  const videoRef    = useRef<HTMLVideoElement>(null);
-  const streamRef   = useRef<MediaStream | null>(null);
-  const scanningRef = useRef(false);
+  const videoRef      = useRef<HTMLVideoElement>(null);
+  const readerRef     = useRef<BrowserMultiFormatReader | null>(null);
   const [scanStatus, setScanStatus] = useState<ScanStatus>("idle");
   const [scanMsg, setScanMsg]       = useState("");
 
@@ -38,53 +38,33 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
   const [mPortion, setMPortion] = useState("100");
 
   const stopCamera = useCallback(() => {
-    scanningRef.current = false;
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
+    BrowserMultiFormatReader.releaseAllStreams();
+    readerRef.current = null;
     setScanStatus("idle");
   }, []);
 
   useEffect(() => () => stopCamera(), [stopCamera]);
 
   async function startScanner() {
-    const BarcodeDetector = (window as Window & { BarcodeDetector?: unknown }).BarcodeDetector;
-    if (!BarcodeDetector) {
-      setScanStatus("error");
-      setScanMsg("BarcodeDetector wird von diesem Browser nicht unterstützt. Bitte nutze iOS 17+ Safari oder Chrome auf Android.");
-      return;
-    }
     setScanStatus("starting");
+    setScanMsg("");
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } },
-      });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        try { await videoRef.current.play(); } catch { /* iOS might not await */ }
-      }
+      const reader = new BrowserMultiFormatReader();
+      readerRef.current = reader;
+
+      if (!videoRef.current) return;
       setScanStatus("scanning");
-      setScanMsg("");
-      scanningRef.current = true;
 
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const detector = new (BarcodeDetector as any)({
-        formats: ["ean_13", "ean_8", "upc_a", "upc_e", "qr_code"],
-      });
-
-      const loop = async () => {
-        while (scanningRef.current) {
-          await new Promise((r) => setTimeout(r, 400));
-          if (!scanningRef.current || !videoRef.current) break;
-          try {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const codes: any[] = await detector.detect(videoRef.current);
-            if (codes.length > 0 && scanningRef.current) {
-              const barcode: string = codes[0].rawValue;
-              scanningRef.current = false;
-              stopCamera();
-              setScanStatus("loading");
-              setScanMsg("Produkt wird geladen…");
+      await reader.decodeFromConstraints(
+        { video: { facingMode: { ideal: "environment" } } },
+        videoRef.current,
+        async (result, err) => {
+          if (result) {
+            const barcode = result.getText();
+            stopCamera();
+            setScanStatus("loading");
+            setScanMsg("Produkt wird geladen…");
+            try {
               const product = await fetchByBarcode(barcode);
               if (product) {
                 setSelectedProduct(product);
@@ -94,13 +74,19 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
                 setScanStatus("error");
                 setScanMsg(`Kein Produkt für Barcode ${barcode} gefunden. Versuche die Suche.`);
               }
-              return;
+            } catch {
+              setScanStatus("error");
+              setScanMsg("Fehler beim Laden des Produkts.");
             }
-          } catch { /* ignore single-frame errors */ }
+          } else if (err && !(err instanceof NotFoundException)) {
+            stopCamera();
+            setScanStatus("error");
+            setScanMsg("Scanner-Fehler. Bitte erneut versuchen.");
+          }
         }
-      };
-      loop();
+      );
     } catch {
+      stopCamera();
       setScanStatus("error");
       setScanMsg("Kamera-Zugriff verweigert. Bitte Berechtigung in den Browser-Einstellungen erlauben.");
     }
