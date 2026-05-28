@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import type { AppData, WorkEntry, AppSettings, TodoItem, TodoStatus, Project, WishlistCategory, BucketlistCategory, FoodEntry, DayLog, CalorieSettings } from "./types";
+import type { AppData, WorkEntry, AppSettings, TodoItem, TodoStatus, Project, WishlistCategory, BucketlistCategory, FoodEntry, CalorieSettings } from "./types";
 import { DEFAULT_DATA, saveRemoteData, loadRemoteData, exportJSON, importJSON } from "./storage";
 import { todayISO } from "./utils";
 import { supabase } from "./lib/supabase";
