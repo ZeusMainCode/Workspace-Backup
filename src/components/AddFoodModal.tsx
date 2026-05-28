@@ -43,53 +43,57 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
     setScanStatus("idle");
   }, []);
 
-  useEffect(() => () => stopCamera(), [stopCamera]);
+  // Cleanup on unmount
+  useEffect(() => () => { BrowserMultiFormatReader.releaseAllStreams(); }, []);
 
-  async function startScanner() {
-    setScanStatus("starting");
-    setScanMsg("");
-    try {
-      const reader = new BrowserMultiFormatReader();
-      readerRef.current = reader;
+  // Start ZXing after the video element is mounted (status "starting" → render → effect)
+  useEffect(() => {
+    if (scanStatus !== "starting" || !videoRef.current) return;
 
-      if (!videoRef.current) return;
-      setScanStatus("scanning");
+    const reader = new BrowserMultiFormatReader();
+    readerRef.current = reader;
+    setScanStatus("scanning");
 
-      await reader.decodeFromConstraints(
-        { video: { facingMode: { ideal: "environment" } } },
-        videoRef.current,
-        async (result, err) => {
-          if (result) {
-            const barcode = result.getText();
-            stopCamera();
-            setScanStatus("loading");
-            setScanMsg("Produkt wird geladen…");
-            try {
-              const product = await fetchByBarcode(barcode);
-              if (product) {
-                setSelectedProduct(product);
-                setScanStatus("idle");
-                setScanMsg("");
-              } else {
-                setScanStatus("error");
-                setScanMsg(`Kein Produkt für Barcode ${barcode} gefunden. Versuche die Suche.`);
-              }
-            } catch {
+    reader.decodeFromConstraints(
+      { video: { facingMode: { ideal: "environment" } } },
+      videoRef.current,
+      async (result, err) => {
+        if (result) {
+          const barcode = result.getText();
+          stopCamera();
+          setScanStatus("loading");
+          setScanMsg("Produkt wird geladen…");
+          try {
+            const product = await fetchByBarcode(barcode);
+            if (product) {
+              setSelectedProduct(product);
+              setScanStatus("idle");
+              setScanMsg("");
+            } else {
               setScanStatus("error");
-              setScanMsg("Fehler beim Laden des Produkts.");
+              setScanMsg(`Kein Produkt für Barcode ${barcode} gefunden. Versuche die Suche.`);
             }
-          } else if (err && err.name !== "NotFoundException") {
-            stopCamera();
+          } catch {
             setScanStatus("error");
-            setScanMsg("Scanner-Fehler. Bitte erneut versuchen.");
+            setScanMsg("Fehler beim Laden des Produkts.");
           }
+        } else if (err && err.name !== "NotFoundException") {
+          stopCamera();
+          setScanStatus("error");
+          setScanMsg("Scanner-Fehler. Bitte erneut versuchen.");
         }
-      );
-    } catch {
+      }
+    ).catch(() => {
       stopCamera();
       setScanStatus("error");
       setScanMsg("Kamera-Zugriff verweigert. Bitte Berechtigung in den Browser-Einstellungen erlauben.");
-    }
+    });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scanStatus]);
+
+  function startScanner() {
+    setScanMsg("");
+    setScanStatus("starting"); // triggers render of <video>, then the effect above fires
   }
 
   async function handleSearch() {
