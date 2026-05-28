@@ -153,6 +153,9 @@
   padding: 1.25rem;
 }
 
+/* Eliminiert 300ms Tap-Delay auf iOS */
+button, a, input, select, textarea, label, [role="button"] { touch-action: manipulation; }
+
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
 .btn {
   display: inline-flex;
@@ -468,7 +471,6 @@
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  backdrop-filter: blur(2px);
 }
 .modal {
   background: var(--surface);
@@ -1104,6 +1106,11 @@
   /* Zusammenfassungen */
   .table-summary   { flex-direction: column; gap: 0.6rem; }
   .cal-month-summary { flex-direction: column; gap: 0.3rem; }
+
+  /* Hover-Transforms deaktivieren — auf Touch ohne Effekt aber mit GPU-Overhead */
+  .cal-cell:hover      { box-shadow: none; transform: none; }
+  .project-card:hover  { transform: none; box-shadow: var(--shadow); }
+  .color-dot:hover     { transform: none; }
 }
 
 .login-screen {
