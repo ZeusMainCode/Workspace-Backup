@@ -12,20 +12,27 @@ interface Props {
 type Tab = "scan" | "search" | "manual";
 type ScanStatus = "idle" | "starting" | "scanning" | "loading" | "error";
 
+const hasBarcodeDetector = typeof window !== "undefined" && "BarcodeDetector" in window;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const BarcodeDetectorAPI = hasBarcodeDetector ? (window as any).BarcodeDetector : null;
+
 export default function AddFoodModal({ onClose, onAdd }: Props) {
-  const [tab, setTab]                     = useState<Tab>("scan");
+  const [tab, setTab]                         = useState<Tab>("scan");
   const [selectedProduct, setSelectedProduct] = useState<OFFProduct | null>(null);
-  const [portionG, setPortionG]           = useState("100");
+  const [portionG, setPortionG]               = useState("100");
 
   // Scanner
-  const videoRef      = useRef<HTMLVideoElement>(null);
-  const readerRef     = useRef<BrowserMultiFormatReader | null>(null);
+  const videoRef       = useRef<HTMLVideoElement>(null);
+  const fileInputRef   = useRef<HTMLInputElement>(null);
+  const streamRef      = useRef<MediaStream | null>(null);
+  const rafRef         = useRef<number | null>(null);
   const [scanStatus, setScanStatus] = useState<ScanStatus>("idle");
   const [scanMsg, setScanMsg]       = useState("");
 
   // Search
-  const [query, setQuery]       = useState("");
-  const [results, setResults]   = useState<OFFProduct[]>([]);
+  const [query, setQuery]         = useState("");
+  const [results, setResults]     = useState<OFFProduct[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchErr, setSearchErr] = useState("");
 
@@ -37,58 +44,115 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
   const [mFat, setMFat]         = useState("");
   const [mPortion, setMPortion] = useState("100");
 
-  const stopCamera = useCallback(() => {
+  const stopLiveCamera = useCallback(() => {
+    if (rafRef.current != null) { cancelAnimationFrame(rafRef.current); rafRef.current = null; }
+    if (streamRef.current) { streamRef.current.getTracks().forEach((t) => t.stop()); streamRef.current = null; }
     BrowserMultiFormatReader.releaseAllStreams();
-    readerRef.current = null;
     setScanStatus("idle");
   }, []);
 
-  // Cleanup on unmount
-  useEffect(() => () => { BrowserMultiFormatReader.releaseAllStreams(); }, []);
+  useEffect(() => () => {
+    if (rafRef.current != null) cancelAnimationFrame(rafRef.current);
+    if (streamRef.current) streamRef.current.getTracks().forEach((t) => t.stop());
+    BrowserMultiFormatReader.releaseAllStreams();
+  }, []);
 
-  // Start ZXing after the video element is mounted (status "starting" → render → effect)
+  // Live BarcodeDetector scan — fires once status becomes "starting" and video is mounted
   useEffect(() => {
     if (scanStatus !== "starting" || !videoRef.current) return;
 
-    const reader = new BrowserMultiFormatReader();
-    readerRef.current = reader;
-    setScanStatus("scanning");
+    let cancelled = false;
 
-    reader.decodeFromConstraints(
-      { video: { facingMode: { ideal: "environment" } } },
-      videoRef.current,
-      async (result) => {
-        if (!result) return; // Kein Barcode in diesem Frame — normal, ignorieren
-        const barcode = result.getText();
-        stopCamera();
-        setScanStatus("loading");
-        setScanMsg("Produkt wird geladen…");
-        try {
-          const product = await fetchByBarcode(barcode);
-          if (product) {
-            setSelectedProduct(product);
-            setScanStatus("idle");
-            setScanMsg("");
-          } else {
-            setScanStatus("error");
-            setScanMsg(`Kein Produkt für Barcode ${barcode} gefunden. Versuche die Suche.`);
-          }
-        } catch {
+    async function run() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+        });
+        if (cancelled) { stream.getTracks().forEach((t) => t.stop()); return; }
+        streamRef.current = stream;
+        videoRef.current!.srcObject = stream;
+        await videoRef.current!.play();
+        if (cancelled) { stopLiveCamera(); return; }
+        setScanStatus("scanning");
+
+        const detector = new BarcodeDetectorAPI({
+          formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "qr_code", "data_matrix"],
+        });
+
+        async function loop() {
+          if (cancelled || !videoRef.current) return;
+          try {
+            const hits = await detector.detect(videoRef.current);
+            if (hits.length > 0 && !cancelled) {
+              const barcode: string = hits[0].rawValue;
+              stopLiveCamera();
+              await handleBarcodeFound(barcode);
+              return;
+            }
+          } catch { /* no barcode in frame */ }
+          rafRef.current = requestAnimationFrame(loop);
+        }
+        loop();
+      } catch {
+        if (!cancelled) {
           setScanStatus("error");
-          setScanMsg("Fehler beim Laden des Produkts.");
+          setScanMsg("Kamera-Zugriff verweigert. Bitte Berechtigung erlauben.");
         }
       }
-    ).catch(() => {
-      stopCamera();
-      setScanStatus("error");
-      setScanMsg("Kamera-Zugriff verweigert. Bitte Berechtigung in den Browser-Einstellungen erlauben.");
-    });
+    }
+
+    run();
+    return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scanStatus]);
 
-  function startScanner() {
+  async function handleBarcodeFound(barcode: string) {
+    setScanStatus("loading");
+    setScanMsg(`Barcode ${barcode} — Produkt wird geladen…`);
+    try {
+      const product = await fetchByBarcode(barcode);
+      if (product) {
+        setSelectedProduct(product);
+        setScanStatus("idle");
+        setScanMsg("");
+      } else {
+        setScanStatus("error");
+        setScanMsg(`Kein Produkt für Barcode ${barcode} gefunden. Versuche die Suche.`);
+      }
+    } catch {
+      setScanStatus("error");
+      setScanMsg("Fehler beim Laden des Produkts.");
+    }
+  }
+
+  // Photo capture: user takes a photo → ZXing decodes from static image (much more accurate)
+  async function handlePhotoCapture(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    if (!file) return;
+
+    setScanStatus("loading");
+    setScanMsg("Barcode wird erkannt…");
+
+    const url = URL.createObjectURL(file);
+    try {
+      const reader = new BrowserMultiFormatReader();
+      const result = await reader.decodeFromImageUrl(url);
+      const barcode = result.getText();
+      await handleBarcodeFound(barcode);
+    } catch {
+      setScanStatus("error");
+      setScanMsg("Kein Barcode im Foto erkannt. Bitte erneut versuchen.");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function switchTab(t: Tab) {
+    stopLiveCamera();
+    setTab(t);
+    setScanStatus("idle");
     setScanMsg("");
-    setScanStatus("starting"); // triggers render of <video>, then the effect above fires
   }
 
   async function handleSearch() {
@@ -104,13 +168,6 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
       setSearchErr("Suche fehlgeschlagen — bitte Internetverbindung prüfen.");
     }
     setSearching(false);
-  }
-
-  function switchTab(t: Tab) {
-    stopCamera();
-    setTab(t);
-    setScanStatus("idle");
-    setScanMsg("");
   }
 
   function buildEntry(product: OFFProduct, portion: number): FoodEntry {
@@ -149,7 +206,7 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
     });
   }
 
-  // ── Portion step (shown after product is selected) ────────────────────────
+  // ── Portion step ──────────────────────────────────────────────────────────
   if (selectedProduct) {
     const g = parseFloat(portionG) || 0;
     const f = g / 100;
@@ -166,8 +223,8 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
             <div className="macro-row"><span>Protein</span><strong>{(p.protein * f).toFixed(1)} g</strong></div>
             <div className="macro-row"><span>Kohlenhydrate</span><strong>{(p.carbs * f).toFixed(1)} g</strong></div>
             <div className="macro-row"><span>Fett</span><strong>{(p.fat * f).toFixed(1)} g</strong></div>
-            {p.fiber  != null && <div className="macro-row muted"><span>Ballaststoffe</span><span>{(p.fiber  * f).toFixed(1)} g</span></div>}
-            {p.sugar  != null && <div className="macro-row muted"><span>Zucker</span><span>{(p.sugar  * f).toFixed(1)} g</span></div>}
+            {p.fiber != null && <div className="macro-row muted"><span>Ballaststoffe</span><span>{(p.fiber * f).toFixed(1)} g</span></div>}
+            {p.sugar != null && <div className="macro-row muted"><span>Zucker</span><span>{(p.sugar * f).toFixed(1)} g</span></div>}
           </div>
           <label className="form-label" style={{ marginTop: "1rem" }}>
             Portion (g)
@@ -214,11 +271,35 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
         {/* ── Scanner tab ── */}
         {tab === "scan" && (
           <div className="scanner-area">
+            {/* Hidden file input for photo capture */}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              style={{ display: "none" }}
+              onChange={handlePhotoCapture}
+            />
+
             {scanStatus === "idle" && (
-              <button className="btn btn-primary scanner-start-btn" onClick={startScanner}>
-                📷 Kamera starten
-              </button>
+              <div className="scanner-buttons">
+                <button
+                  className="btn btn-primary scanner-start-btn"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  📷 Barcode fotografieren
+                </button>
+                {hasBarcodeDetector && (
+                  <button
+                    className="btn btn-ghost scanner-start-btn"
+                    onClick={() => { setScanMsg(""); setScanStatus("starting"); }}
+                  >
+                    🎥 Live scannen
+                  </button>
+                )}
+              </div>
             )}
+
             {(scanStatus === "scanning" || scanStatus === "starting") && (
               <div className="scanner-viewport">
                 <video ref={videoRef} className="scanner-video" playsInline muted />
@@ -228,14 +309,25 @@ export default function AddFoodModal({ onClose, onAdd }: Props) {
                 <p className="scanner-hint">Barcode in den Rahmen halten</p>
               </div>
             )}
+
             {scanStatus === "loading" && (
               <p className="scanner-hint" style={{ marginTop: "2rem" }}>{scanMsg}</p>
             )}
             {scanStatus === "error" && (
-              <p className="form-error scanner-error">{scanMsg}</p>
+              <div className="scanner-error-area">
+                <p className="form-error scanner-error">{scanMsg}</p>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  style={{ marginTop: "0.75rem" }}
+                  onClick={() => { setScanStatus("idle"); setScanMsg(""); }}
+                >
+                  Erneut versuchen
+                </button>
+              </div>
             )}
+
             {(scanStatus === "scanning" || scanStatus === "starting") && (
-              <button className="btn btn-ghost btn-sm scanner-stop-btn" onClick={stopCamera}>
+              <button className="btn btn-ghost btn-sm scanner-stop-btn" onClick={stopLiveCamera}>
                 Abbrechen
               </button>
             )}

@@ -1337,7 +1337,9 @@ button, a, input, select, textarea, label, [role="button"] { touch-action: manip
 
 /* Scanner */
 .scanner-area { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 0.5rem 0; min-height: 180px; justify-content: center; }
-.scanner-start-btn { padding: 0.65rem 1.5rem; font-size: 1rem; }
+.scanner-buttons { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; width: 100%; }
+.scanner-start-btn { padding: 0.65rem 1.5rem; font-size: 1rem; width: 100%; max-width: 280px; }
+.scanner-error-area { display: flex; flex-direction: column; align-items: center; }
 .scanner-viewport { position: relative; width: 100%; max-width: 340px; border-radius: 12px; overflow: hidden; background: #000; }
 .scanner-video { width: 100%; display: block; max-height: 280px; object-fit: cover; }
 .scanner-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
