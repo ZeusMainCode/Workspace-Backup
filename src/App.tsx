@@ -113,7 +113,7 @@ export default function App() {
   const [showGlobalSettings, setShowGlobalSettings] = useState(false);
   const [entryModalDate, setEntryModalDate] = useState<string | null>(null);
   const [darkMode, setDarkMode] = useState(() => localStorage.getItem("theme") === "dark");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 768);
   const [authReady, setAuthReady] = useState(false);
   const [loggedIn, setLoggedIn] = useState(false);
   const [syncState, setSyncState] = useState<"idle" | "saving" | "error">("idle");
@@ -334,6 +334,7 @@ export default function App() {
   return (
     <div className="app-shell">
       {/* ── Sidebar ─────────────────────────────────────────────────── */}
+      {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
       <aside className={`sidebar ${sidebarOpen ? "open" : "collapsed"}`}>
         <div className="sidebar-brand">
           {sidebarOpen && <span className="brand-name">Mein Workspace</span>}
