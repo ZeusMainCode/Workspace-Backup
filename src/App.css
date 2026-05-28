@@ -1084,10 +1084,14 @@ button, a, input, select, textarea, label, [role="button"] { touch-action: manip
   /* Cards */
   .card { padding: 0.9rem; }
 
-  /* Kalender: horizontal scrollbar statt winzige Zellen */
-  .calendar-card { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .cal-grid      { min-width: 480px; }
-  .cal-cell      { min-height: 54px; }
+  /* Kalender: in Screenbreite einpassen, kein horizontales Scrollen */
+  .calendar-card { overflow-x: visible; }
+  .cal-grid      { gap: 2px; }
+  .cal-cell      { min-height: 52px; padding: 0.2rem; }
+  .cal-header    { padding: 0.25rem 0.1rem; font-size: 0.68rem; }
+  .cal-day-num   { font-size: 0.72rem; }
+  .cal-hours, .cal-earn { font-size: 0.6rem; }
+  .month-title   { font-size: 0.95rem; }
 
   /* Tabelle */
   .table-card  { overflow-x: auto; -webkit-overflow-scrolling: touch; }
