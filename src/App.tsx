@@ -64,7 +64,7 @@ function SettingsModal({ settings, onSave, onClose }: { settings: AppSettings; o
   );
 }
 
-function GlobalSettingsModal({ settings, onSave, onClose }: { settings: AppSettings; onSave: (s: AppSettings) => void; onClose: () => void }) {
+function GlobalSettingsModal({ settings, onSave, onClose, onExport, onImport }: { settings: AppSettings; onSave: (s: AppSettings) => void; onClose: () => void; onExport: () => void; onImport: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
   const sv = settings.visibleSections;
   const [visible, setVisible] = useState({
     minijob:    sv?.minijob    ?? true,
@@ -98,6 +98,13 @@ function GlobalSettingsModal({ settings, onSave, onClose }: { settings: AppSetti
         <div className="modal-actions">
           <button className="btn btn-primary" onClick={apply}>Speichern</button>
           <button className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
+        </div>
+        <div style={{ borderTop: "1px solid var(--border)", marginTop: "1.25rem", paddingTop: "1.25rem", display: "flex", gap: "0.5rem" }}>
+          <button className="btn btn-ghost" style={{ flex: 1 }} onClick={onExport}>⬇ Export</button>
+          <label className="btn btn-ghost" style={{ flex: 1, cursor: "pointer", justifyContent: "center" }}>
+            ⬆ Import
+            <input type="file" accept=".json" hidden onChange={onImport} />
+          </label>
         </div>
       </div>
     </div>
@@ -445,11 +452,6 @@ export default function App() {
               <div className="topbar-right">
                 <button className="btn btn-primary btn-sm" onClick={() => setEntryModalDate(todayISO())}>+ Eintrag</button>
                 <button className="btn btn-ghost btn-sm" onClick={() => setShowSettings(true)}>⚙️ Einstellungen</button>
-                <button className="btn btn-ghost btn-sm" onClick={() => exportJSON(data)}>⬇ Export</button>
-                <label className="btn btn-ghost btn-sm" style={{ cursor: "pointer" }}>
-                  ⬆ Import
-                  <input type="file" accept=".json" hidden onChange={handleImport} />
-                </label>
               </div>
             </header>
 
@@ -550,6 +552,8 @@ export default function App() {
           settings={data.settings}
           onSave={saveSettings}
           onClose={() => setShowGlobalSettings(false)}
+          onExport={() => exportJSON(data)}
+          onImport={handleImport}
         />
       )}
       {entryModalDate !== null && (
