@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from "react";
-import type { AppData, WorkEntry, AppSettings, TodoItem, TodoStatus, Project, WishlistCategory, BucketlistCategory } from "./types";
+import type { AppData, WorkEntry, AppSettings, TodoItem, TodoStatus, Project, WishlistCategory, BucketlistCategory, FoodEntry, DayLog, CalorieSettings } from "./types";
 import { DEFAULT_DATA, saveRemoteData, loadRemoteData, exportJSON, importJSON } from "./storage";
 import { todayISO } from "./utils";
 import { supabase } from "./lib/supabase";
@@ -10,6 +10,7 @@ import TodoList from "./components/TodoList";
 import ProjectsView from "./components/ProjectsView";
 import WishlistView from "./components/WishlistView";
 import BucketlistView from "./components/BucketlistView";
+import CalorieView from "./components/CalorieView";
 import LoginScreen from "./components/LoginScreen";
 import SetPasswordScreen from "./components/SetPasswordScreen";
 import "./App.css";
@@ -17,7 +18,7 @@ import "./App.css";
 // Captured before Supabase clears the hash
 const isInviteLink = window.location.hash.includes("type=invite");
 
-type Section = "minijob" | "todo" | "projects" | "wishlist" | "bucketlist";
+type Section = "minijob" | "todo" | "projects" | "wishlist" | "bucketlist" | "calories";
 type MinijobTab = "calendar" | "table";
 
 const SECTION_LABELS: Record<string, string> = {
@@ -26,6 +27,7 @@ const SECTION_LABELS: Record<string, string> = {
   projects:   "🗂️ Projekte",
   wishlist:   "🎁 Wunschliste",
   bucketlist: "🎯 Bucketlist",
+  calories:   "🥗 Kalorien",
 };
 
 function SettingsModal({ settings, onSave, onClose }: { settings: AppSettings; onSave: (s: AppSettings) => void; onClose: () => void }) {
@@ -72,6 +74,7 @@ function GlobalSettingsModal({ settings, onSave, onClose, onExport, onImport }: 
     projects:   sv?.projects   ?? true,
     wishlist:   sv?.wishlist   ?? true,
     bucketlist: sv?.bucketlist ?? true,
+    calories:   sv?.calories   ?? true,
   });
 
   function toggleSection(key: keyof typeof visible) {
@@ -293,6 +296,46 @@ export default function App() {
     [update]
   );
 
+  // ── Calorie handlers ──────────────────────────────────────────────────────
+  const addFoodEntry = useCallback(
+    (date: string, entry: FoodEntry) => {
+      setData((prev) => {
+        const logs = prev.foodLogs ? [...prev.foodLogs] : [];
+        const idx = logs.findIndex((l) => l.date === date);
+        if (idx >= 0) {
+          logs[idx] = { ...logs[idx], entries: [...logs[idx].entries, entry] };
+        } else {
+          logs.push({ date, entries: [entry] });
+        }
+        const next = { ...prev, foodLogs: logs };
+        update(next);
+        return next;
+      });
+    },
+    [update]
+  );
+
+  const deleteFoodEntry = useCallback(
+    (date: string, id: string) => {
+      setData((prev) => {
+        const logs = (prev.foodLogs ?? []).map((l) =>
+          l.date === date ? { ...l, entries: l.entries.filter((e) => e.id !== id) } : l
+        );
+        const next = { ...prev, foodLogs: logs };
+        update(next);
+        return next;
+      });
+    },
+    [update]
+  );
+
+  const saveCalorieSettings = useCallback(
+    (calorieSettings: CalorieSettings) => {
+      setData((prev) => { const next = { ...prev, calorieSettings }; update(next); return next; });
+    },
+    [update]
+  );
+
   // ── Early returns (after all hooks) ──────────────────────────────────────
   if (!authReady) return <div className="app-loading">Wird geladen…</div>;
   if (!loggedIn) return <LoginScreen />;
@@ -308,11 +351,11 @@ export default function App() {
   }
 
   const _sv = data.settings.visibleSections;
-  const vs = { minijob: _sv?.minijob ?? true, todo: _sv?.todo ?? true, projects: _sv?.projects ?? true, wishlist: _sv?.wishlist ?? true, bucketlist: _sv?.bucketlist ?? true };
+  const vs = { minijob: _sv?.minijob ?? true, todo: _sv?.todo ?? true, projects: _sv?.projects ?? true, wishlist: _sv?.wishlist ?? true, bucketlist: _sv?.bucketlist ?? true, calories: _sv?.calories ?? true };
 
   // If current section was hidden, jump to first visible one
   if (!vs[section]) {
-    const first = (["minijob", "todo", "projects", "wishlist", "bucketlist"] as Section[]).find((s) => vs[s]);
+    const first = (["minijob", "todo", "projects", "wishlist", "bucketlist", "calories"] as Section[]).find((s) => vs[s]);
     if (first) setSection(first);
   }
 
@@ -414,6 +457,17 @@ export default function App() {
             >
               <span className="sidebar-icon">🎯</span>
               {sidebarOpen && <span className="sidebar-label">Bucketlist</span>}
+            </button>
+          )}
+
+          {vs.calories && (
+            <button
+              className={`sidebar-item ${section === "calories" ? "active" : ""}`}
+              onClick={() => setSection("calories")}
+              title="Kalorien"
+            >
+              <span className="sidebar-icon">🥗</span>
+              {sidebarOpen && <span className="sidebar-label">Kalorien</span>}
             </button>
           )}
         </nav>
@@ -534,6 +588,23 @@ export default function App() {
               <BucketlistView
                 categories={data.bucketlist ?? []}
                 onUpdate={updateBucketlist}
+              />
+            </main>
+          </>
+        )}
+
+        {section === "calories" && (
+          <>
+            <header className="topbar">
+              <h1 className="topbar-title">🥗 Kalorien</h1>
+            </header>
+            <main className="app-main">
+              <CalorieView
+                foodLogs={data.foodLogs ?? []}
+                calorieSettings={data.calorieSettings ?? { kcalGoal: 2000, proteinGoal: 150, carbsGoal: 220, fatGoal: 65 }}
+                onAddEntry={addFoodEntry}
+                onDeleteEntry={deleteFoodEntry}
+                onSaveSettings={saveCalorieSettings}
               />
             </main>
           </>

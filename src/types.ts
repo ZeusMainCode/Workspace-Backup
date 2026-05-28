@@ -16,6 +16,7 @@ export interface AppSettings {
     projects: boolean;
     wishlist: boolean;
     bucketlist: boolean;
+    calories: boolean;
   };
 }
 
@@ -91,6 +92,36 @@ export interface BucketlistCategory {
   createdAt: string;
 }
 
+export interface FoodMacros {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  fiber?: number;
+  sugar?: number;
+}
+
+export interface FoodEntry {
+  id: string;
+  name: string;
+  barcode?: string;
+  portionG: number;
+  per100g: FoodMacros;
+  createdAt: string;
+}
+
+export interface DayLog {
+  date: string; // YYYY-MM-DD
+  entries: FoodEntry[];
+}
+
+export interface CalorieSettings {
+  kcalGoal: number;
+  proteinGoal: number;
+  carbsGoal: number;
+  fatGoal: number;
+}
+
 export interface AppData {
   settings: AppSettings;
   entries: WorkEntry[];
@@ -98,4 +129,6 @@ export interface AppData {
   projects: Project[];
   wishlist: WishlistCategory[];
   bucketlist: BucketlistCategory[];
+  foodLogs: DayLog[];
+  calorieSettings: CalorieSettings;
 }

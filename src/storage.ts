@@ -2,12 +2,14 @@ import { supabase } from "./lib/supabase";
 import type { AppData, WishlistItem, WishlistCategory, TodoItem } from "./types";
 
 export const DEFAULT_DATA: AppData = {
-  settings: { hourlyRate: 13.90, minijobLimit: 603, visibleSections: { minijob: true, todo: true, projects: true, wishlist: true, bucketlist: true } },
+  settings: { hourlyRate: 13.90, minijobLimit: 603, visibleSections: { minijob: true, todo: true, projects: true, wishlist: true, bucketlist: true, calories: true } },
   entries: [],
   todos: [],
   projects: [],
   wishlist: [{ id: "default-wishlist", name: "Wunschliste", items: [], createdAt: new Date().toISOString() }],
   bucketlist: [{ id: "default-bucketlist", name: "Bucketlist", items: [], createdAt: new Date().toISOString() }],
+  foodLogs: [],
+  calorieSettings: { kcalGoal: 2000, proteinGoal: 150, carbsGoal: 220, fatGoal: 65 },
 };
 
 function migrateWishlist(raw: AppData): AppData {
@@ -35,7 +37,15 @@ export async function loadRemoteData(): Promise<AppData | null> {
 
   if (error || !data) return null;
   const remote = data.data as AppData;
-  const normalized: AppData = { ...remote, todos: remote.todos ?? [], projects: remote.projects ?? [], wishlist: remote.wishlist ?? [], bucketlist: remote.bucketlist ?? [] };
+  const normalized: AppData = {
+    ...remote,
+    todos: remote.todos ?? [],
+    projects: remote.projects ?? [],
+    wishlist: remote.wishlist ?? [],
+    bucketlist: remote.bucketlist ?? [],
+    foodLogs: remote.foodLogs ?? [],
+    calorieSettings: remote.calorieSettings ?? DEFAULT_DATA.calorieSettings,
+  };
   const withWishlist = migrateWishlist(normalized);
   return { ...withWishlist, todos: withWishlist.todos.map((t: TodoItem) => ({ ...t, status: t.status ?? (t.done ? "done" : "open") })) };
 }
