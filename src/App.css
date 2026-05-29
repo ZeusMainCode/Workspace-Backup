@@ -462,6 +462,94 @@ button, a, input, select, textarea, label, [role="button"] { touch-action: manip
 .cal-month-summary strong.primary { color: var(--primary); }
 .cal-month-summary strong.success { color: var(--success); }
 
+/* ── Cal view toggle (Monat / Woche) ─────────────────────────────────────── */
+.cal-view-toggle {
+  display: flex;
+  gap: 0;
+  border: 1.5px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden;
+  margin-left: auto;
+}
+.cal-view-btn {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.82rem;
+  font-family: inherit;
+  font-weight: 500;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.cal-view-btn + .cal-view-btn { border-left: 1.5px solid var(--border); }
+.cal-view-btn.active { background: var(--primary); color: #fff; font-weight: 600; }
+
+/* ── Week view ───────────────────────────────────────────────────────────── */
+.week-card { padding: 0.5rem 0.75rem 0.75rem; }
+.week-rows { display: flex; flex-direction: column; gap: 0.35rem; }
+
+.week-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 8px;
+  border: 1.5px solid var(--border);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+.week-row:hover { border-color: var(--primary); box-shadow: 0 2px 8px rgba(25,118,210,0.12); }
+.week-row.today        { background: #fff9c4; border-color: #f9a825; }
+.week-row.worked       { background: #bbdefb; border-color: #90caf9; }
+.week-row.weekend-cell { background: #fce4ec; border-color: #f8bbd9; }
+
+.week-row-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 80px;
+}
+.week-row-wd   { font-size: 0.88rem; font-weight: 700; color: var(--text); }
+.week-row-date { font-size: 0.75rem; color: var(--text-muted); }
+.week-row.today .week-row-wd { color: #e65100; }
+
+.week-row-entry {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  flex: 1;
+}
+.week-entry-time  { font-size: 0.82rem; color: var(--text-muted); }
+.week-entry-pause { font-size: 0.75rem; color: var(--text-muted); }
+.week-entry-hours { font-size: 0.85rem; font-weight: 700; color: #1565c0; }
+.week-entry-earn  { font-size: 0.85rem; font-weight: 700; color: #2e7d32; }
+
+.week-row-empty {
+  flex: 1;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.week-row-add {
+  font-size: 1.1rem;
+  color: var(--text-muted);
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+.week-row:hover .week-row-add { opacity: 1; color: var(--primary); }
+
+/* dark mode week */
+[data-theme="dark"] .week-row.today        { background: rgba(251,191,36,0.13);  border-color: rgba(251,191,36,0.45); }
+[data-theme="dark"] .week-row.today .week-row-wd { color: #fbbf24; }
+[data-theme="dark"] .week-row.worked       { background: rgba(59,130,246,0.13);  border-color: rgba(96,165,250,0.3); }
+[data-theme="dark"] .week-row.weekend-cell { background: rgba(239,68,68,0.07);   border-color: rgba(248,113,113,0.18); }
+[data-theme="dark"] .week-entry-hours      { color: var(--primary); }
+[data-theme="dark"] .week-entry-earn       { color: var(--success); }
+[data-theme="dark"] .cal-view-btn.active   { background: var(--primary-dark); }
+
 /* ── Modal ───────────────────────────────────────────────────────────────── */
 .modal-backdrop {
   position: fixed;
@@ -1113,8 +1201,18 @@ button, a, input, select, textarea, label, [role="button"] { touch-action: manip
 
   /* Hover-Transforms deaktivieren — auf Touch ohne Effekt aber mit GPU-Overhead */
   .cal-cell:hover      { box-shadow: none; transform: none; }
+  .week-row:hover      { box-shadow: none; }
   .project-card:hover  { transform: none; box-shadow: var(--shadow); }
   .color-dot:hover     { transform: none; }
+
+  /* Week view mobile */
+  .week-row { gap: 0.5rem; padding: 0.55rem 0.6rem; }
+  .week-row-label { min-width: 60px; }
+  .week-row-wd   { font-size: 0.8rem; }
+  .week-row-date { font-size: 0.68rem; }
+  .week-entry-time, .week-entry-pause { font-size: 0.72rem; }
+  .week-entry-hours, .week-entry-earn { font-size: 0.78rem; }
+  .cal-view-toggle { margin-left: 0; }
 }
 
 .login-screen {
