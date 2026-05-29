@@ -10,7 +10,8 @@ interface DashboardPrefs {
 
 interface WeatherData {
   temperature: number;
-  weatherCode: number;
+  icon: string;
+  condition: string | null;
   windSpeed: number;
   humidity: number;
 }
@@ -39,27 +40,31 @@ const NEWS_CATS: { key: NewsCategory | ""; label: string }[] = [
   { key: "sport",     label: "Sport" },
 ];
 
-function weatherIcon(code: number): string {
-  if (code === 0) return "☀️";
-  if (code <= 3)  return "⛅";
-  if (code <= 48) return "🌫️";
-  if (code <= 67) return "🌧️";
-  if (code <= 77) return "🌨️";
-  if (code <= 82) return "🌦️";
-  return "⛈️";
+function dwdIcon(icon: string): string {
+  if (icon.startsWith("clear"))           return "☀️";
+  if (icon.startsWith("partly-cloudy"))   return "⛅";
+  if (icon === "cloudy")                  return "☁️";
+  if (icon === "fog")                     return "🌫️";
+  if (icon === "wind")                    return "💨";
+  if (icon === "rain")                    return "🌧️";
+  if (icon === "sleet")                   return "🌨️";
+  if (icon === "snow")                    return "❄️";
+  if (icon === "hail")                    return "🌩️";
+  if (icon === "thunderstorm")            return "⛈️";
+  return "🌡️";
 }
 
-function weatherDesc(code: number): string {
-  if (code === 0) return "Klar";
-  if (code === 1) return "Überwiegend klar";
-  if (code === 2) return "Teilweise bewölkt";
-  if (code === 3) return "Bedeckt";
-  if (code <= 48) return "Neblig";
-  if (code <= 55) return "Nieselregen";
-  if (code <= 65) return "Regen";
-  if (code <= 77) return "Schnee";
-  if (code <= 82) return "Schauer";
-  return "Gewitter";
+function dwdDesc(condition: string | null): string {
+  switch (condition) {
+    case "dry":         return "Trocken";
+    case "fog":         return "Nebel";
+    case "rain":        return "Regen";
+    case "sleet":       return "Schneeregen";
+    case "snow":        return "Schnee";
+    case "hail":        return "Hagel";
+    case "thunderstorm":return "Gewitter";
+    default:            return "Aktuell";
+  }
 }
 
 function greeting(name: string): string {
@@ -91,34 +96,50 @@ export default function DashboardView() {
 
   const [news,        setNews]        = useState<NewsArticle[]>([]);
   const [newsLoading, setNewsLoading] = useState(false);
+  const [newsError,   setNewsError]   = useState("");
   const [newsCat,     setNewsCat]     = useState<NewsCategory | "">("");
 
   useEffect(() => {
     if (!prefs) return;
     setWeatherLoading(true);
     fetch(
-      `https://api.open-meteo.com/v1/forecast?latitude=${prefs.lat}&longitude=${prefs.lon}&current=temperature_2m,weather_code,wind_speed_10m,relative_humidity_2m&timezone=Europe/Berlin`
+      `https://api.brightsky.dev/current_weather?lat=${prefs.lat}&lon=${prefs.lon}`
     )
       .then((r) => r.json())
-      .then((d) => setWeather({
-        temperature: Math.round(d.current.temperature_2m),
-        weatherCode: d.current.weather_code,
-        windSpeed:   Math.round(d.current.wind_speed_10m),
-        humidity:    d.current.relative_humidity_2m,
-      }))
+      .then((d) => {
+        const w = d.weather;
+        setWeather({
+          temperature: Math.round(w.temperature),
+          icon:        w.icon ?? "",
+          condition:   w.condition ?? null,
+          windSpeed:   Math.round(w.wind_speed ?? 0),
+          humidity:    w.relative_humidity ?? 0,
+        });
+      })
       .catch(() => setWeather(null))
       .finally(() => setWeatherLoading(false));
   }, [prefs]);
 
   const loadNews = useCallback(() => {
     setNewsLoading(true);
-    const url = newsCat
-      ? `https://www.tagesschau.de/api2/news/?ressort=${newsCat}`
-      : `https://www.tagesschau.de/api2/news/`;
+    setNewsError("");
+    const base = "https://www.tagesschau.de/api2u/news/";
+    const url  = newsCat ? `${base}?ressort=${newsCat}` : base;
     fetch(url)
-      .then((r) => r.json())
-      .then((d) => setNews((d.news ?? []) as NewsArticle[]))
-      .catch(() => setNews([]))
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
+      .then((d) => {
+        const articles = d.news ?? [];
+        if (articles.length === 0) setNewsError("Keine Artikel in der Antwort — API-Struktur evtl. geändert.");
+        setNews(articles as NewsArticle[]);
+      })
+      .catch((e: unknown) => {
+        const msg = e instanceof Error ? e.message : String(e);
+        setNewsError(`Fehler: ${msg}`);
+        setNews([]);
+      })
       .finally(() => setNewsLoading(false));
   }, [newsCat]);
 
@@ -230,10 +251,10 @@ export default function DashboardView() {
           {weatherLoading && <span className="weather-hint">Wetter wird geladen…</span>}
           {!weatherLoading && weather && (
             <>
-              <span className="weather-emoji">{weatherIcon(weather.weatherCode)}</span>
+              <span className="weather-emoji">{dwdIcon(weather.icon)}</span>
               <div className="weather-info">
                 <span className="weather-temp">{weather.temperature}°C</span>
-                <span className="weather-desc">{weatherDesc(weather.weatherCode)}</span>
+                <span className="weather-desc">{dwdDesc(weather.condition)}</span>
                 <span className="weather-meta">{prefs.city} · 💨 {weather.windSpeed} km/h · 💧 {weather.humidity}%</span>
               </div>
             </>
@@ -262,7 +283,8 @@ export default function DashboardView() {
         </div>
 
         {newsLoading && <p className="news-hint">Nachrichten werden geladen…</p>}
-        {!newsLoading && news.length === 0 && <p className="news-hint">Keine Nachrichten verfügbar.</p>}
+        {!newsLoading && newsError && <p className="news-hint news-error">{newsError}</p>}
+        {!newsLoading && !newsError && news.length === 0 && <p className="news-hint">Keine Nachrichten verfügbar.</p>}
 
         {!newsLoading && news.length > 0 && (
           <div className="news-grid">

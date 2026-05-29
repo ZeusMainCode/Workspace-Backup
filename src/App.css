@@ -1318,6 +1318,7 @@ button, a, input, select, textarea, label, [role="button"] { touch-action: manip
 .dashboard-news { display: flex; flex-direction: column; gap: 1rem; }
 .news-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .news-hint   { font-size: 0.9rem; color: var(--text-muted); padding: 0.5rem 0; }
+.news-error  { color: var(--danger); }
 
 .news-cats { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .news-cat-btn {
