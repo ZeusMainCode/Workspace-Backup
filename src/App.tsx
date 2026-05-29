@@ -10,6 +10,7 @@ import TodoList from "./components/TodoList";
 import ProjectsView from "./components/ProjectsView";
 import WishlistView from "./components/WishlistView";
 import BucketlistView from "./components/BucketlistView";
+import DashboardView from "./components/DashboardView";
 import LoginScreen from "./components/LoginScreen";
 import SetPasswordScreen from "./components/SetPasswordScreen";
 import "./App.css";
@@ -17,10 +18,11 @@ import "./App.css";
 // Captured before Supabase clears the hash
 const isInviteLink = window.location.hash.includes("type=invite");
 
-type Section = "minijob" | "todo" | "projects" | "wishlist" | "bucketlist";
+type Section = "dashboard" | "minijob" | "todo" | "projects" | "wishlist" | "bucketlist";
 type MinijobTab = "calendar" | "table";
 
 const SECTION_LABELS: Record<string, string> = {
+  dashboard:  "🏠 Dashboard",
   minijob:    "💼 Minijob",
   todo:       "✅ To-Do Liste",
   projects:   "🗂️ Projekte",
@@ -67,6 +69,7 @@ function SettingsModal({ settings, onSave, onClose }: { settings: AppSettings; o
 function GlobalSettingsModal({ settings, onSave, onClose, onExport, onImport }: { settings: AppSettings; onSave: (s: AppSettings) => void; onClose: () => void; onExport: () => void; onImport: (e: React.ChangeEvent<HTMLInputElement>) => void }) {
   const sv = settings.visibleSections;
   const [visible, setVisible] = useState({
+    dashboard:  sv?.dashboard  ?? true,
     minijob:    sv?.minijob    ?? true,
     todo:       sv?.todo       ?? true,
     projects:   sv?.projects   ?? true,
@@ -114,7 +117,7 @@ function GlobalSettingsModal({ settings, onSave, onClose, onExport, onImport }: 
 export default function App() {
   const [data, setData] = useState<AppData>(DEFAULT_DATA);
   const [dataReady, setDataReady] = useState(false);
-  const [section, setSection] = useState<Section>("minijob");
+  const [section, setSection] = useState<Section>("dashboard");
   const [minijobTab, setMinijobTab] = useState<MinijobTab>("calendar");
   const [showSettings, setShowSettings] = useState(false);
   const [showGlobalSettings, setShowGlobalSettings] = useState(false);
@@ -308,11 +311,11 @@ export default function App() {
   }
 
   const _sv = data.settings.visibleSections;
-  const vs = { minijob: _sv?.minijob ?? true, todo: _sv?.todo ?? true, projects: _sv?.projects ?? true, wishlist: _sv?.wishlist ?? true, bucketlist: _sv?.bucketlist ?? true };
+  const vs = { dashboard: _sv?.dashboard ?? true, minijob: _sv?.minijob ?? true, todo: _sv?.todo ?? true, projects: _sv?.projects ?? true, wishlist: _sv?.wishlist ?? true, bucketlist: _sv?.bucketlist ?? true };
 
   // If current section was hidden, jump to first visible one
   if (!vs[section]) {
-    const first = (["minijob", "todo", "projects", "wishlist", "bucketlist"] as Section[]).find((s) => vs[s]);
+    const first = (["dashboard", "minijob", "todo", "projects", "wishlist", "bucketlist"] as Section[]).find((s) => vs[s]);
     if (first) setSection(first);
   }
 
@@ -351,6 +354,17 @@ export default function App() {
         </div>
 
         <nav className="sidebar-nav">
+          {vs.dashboard && (
+            <button
+              className={`sidebar-item ${section === "dashboard" ? "active" : ""}`}
+              onClick={() => setSection("dashboard")}
+              title="Dashboard"
+            >
+              <span className="sidebar-icon">🏠</span>
+              {sidebarOpen && <span className="sidebar-label">Dashboard</span>}
+            </button>
+          )}
+
           {vs.minijob && (
             <button
               className={`sidebar-item ${section === "minijob" ? "active" : ""}`}
@@ -443,6 +457,12 @@ export default function App() {
 
       {/* ── Main ────────────────────────────────────────────────────── */}
       <div className="main-area">
+        {section === "dashboard" && (
+          <main className="app-main">
+            <DashboardView />
+          </main>
+        )}
+
         {section === "minijob" && (
           <>
             <header className="topbar">

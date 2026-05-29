@@ -11,6 +11,7 @@ export interface AppSettings {
   hourlyRate: number;
   minijobLimit: number;
   visibleSections: {
+    dashboard?: boolean;
     minijob: boolean;
     todo: boolean;
     projects: boolean;

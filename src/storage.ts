@@ -2,7 +2,7 @@ import { supabase } from "./lib/supabase";
 import type { AppData, WishlistItem, WishlistCategory, TodoItem } from "./types";
 
 export const DEFAULT_DATA: AppData = {
-  settings: { hourlyRate: 13.90, minijobLimit: 603, visibleSections: { minijob: true, todo: true, projects: true, wishlist: true, bucketlist: true } },
+  settings: { hourlyRate: 13.90, minijobLimit: 603, visibleSections: { dashboard: true, minijob: true, todo: true, projects: true, wishlist: true, bucketlist: true } },
   entries: [],
   todos: [],
   projects: [],
