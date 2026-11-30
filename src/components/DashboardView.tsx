@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 
 interface DashboardPrefs {
   name: string;
@@ -91,62 +91,63 @@ export default function DashboardView() {
   const [setupErr,  setSetupErr]  = useState("");
   const [setupBusy, setSetupBusy] = useState(false);
 
-  const [weather,        setWeather]        = useState<WeatherData | null>(null);
-  const [weatherLoading, setWeatherLoading] = useState(false);
+  // Results remember which prefs/category they belong to; "loading" is derived
+  // from that instead of being set synchronously inside effects.
+  const [weatherResult, setWeatherResult] = useState<{ prefs: DashboardPrefs; data: WeatherData | null } | null>(null);
+  const weatherLoading = !!prefs && weatherResult?.prefs !== prefs;
+  const weather = weatherLoading ? null : weatherResult?.data ?? null;
 
-  const [news,        setNews]        = useState<NewsArticle[]>([]);
-  const [newsLoading, setNewsLoading] = useState(false);
-  const [newsError,   setNewsError]   = useState("");
-  const [newsCat,     setNewsCat]     = useState<NewsCategory | "">("");
+  const [newsCat, setNewsCat] = useState<NewsCategory | "">("");
+  const [newsResult, setNewsResult] = useState<{ prefs: DashboardPrefs; cat: NewsCategory | ""; news: NewsArticle[]; error: string } | null>(null);
+  const newsLoading = !!prefs && (newsResult?.prefs !== prefs || newsResult.cat !== newsCat);
+  const news      = newsLoading ? [] : newsResult?.news ?? [];
+  const newsError = newsLoading ? "" : newsResult?.error ?? "";
 
   useEffect(() => {
     if (!prefs) return;
-    setWeatherLoading(true);
+    let cancelled = false;
     fetch(
       `https://api.brightsky.dev/current_weather?lat=${prefs.lat}&lon=${prefs.lon}`
     )
       .then((r) => r.json())
       .then((d) => {
         const w = d.weather;
-        setWeather({
+        return {
           temperature: Math.round(w.temperature),
           icon:        w.icon ?? "",
           condition:   w.condition ?? null,
           windSpeed:   Math.round(w.wind_speed ?? 0),
           humidity:    w.relative_humidity ?? 0,
-        });
+        } as WeatherData;
       })
-      .catch(() => setWeather(null))
-      .finally(() => setWeatherLoading(false));
+      .catch(() => null)
+      .then((data) => { if (!cancelled) setWeatherResult({ prefs, data }); });
+    return () => { cancelled = true; };
   }, [prefs]);
 
-  const loadNews = useCallback(() => {
-    setNewsLoading(true);
-    setNewsError("");
+  useEffect(() => {
+    if (!prefs) return;
+    let cancelled = false;
+    const cat  = newsCat;
     const base = "https://www.tagesschau.de/api2u/news/";
-    const url  = newsCat ? `${base}?ressort=${newsCat}` : base;
+    const url  = cat ? `${base}?ressort=${cat}` : base;
     fetch(url)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
       .then((d) => {
-        const articles = d.news ?? [];
-        if (articles.length === 0) setNewsError("Keine Artikel in der Antwort — API-Struktur evtl. geändert.");
-        setNews(articles as NewsArticle[]);
+        const articles = (d.news ?? []) as NewsArticle[];
+        const error = articles.length === 0 ? "Keine Artikel in der Antwort — API-Struktur evtl. geändert." : "";
+        return { news: articles, error };
       })
       .catch((e: unknown) => {
         const msg = e instanceof Error ? e.message : String(e);
-        setNewsError(`Fehler: ${msg}`);
-        setNews([]);
+        return { news: [] as NewsArticle[], error: `Fehler: ${msg}` };
       })
-      .finally(() => setNewsLoading(false));
-  }, [newsCat]);
-
-  useEffect(() => {
-    if (!prefs) return;
-    loadNews();
-  }, [prefs, loadNews]);
+      .then((res) => { if (!cancelled) setNewsResult({ prefs, cat, ...res }); });
+    return () => { cancelled = true; };
+  }, [prefs, newsCat]);
 
   async function handleSetup() {
     if (!setupName.trim()) { setSetupErr("Bitte gib deinen Namen ein."); return; }

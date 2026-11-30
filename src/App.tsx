@@ -628,6 +628,7 @@ export default function App() {
               <button className="modal-close" onClick={() => setEntryModalDate(null)}>✕</button>
             </div>
             <EntryForm
+              key={entryModalDate}
               settings={data.settings}
               entries={data.entries}
               onSave={(entry) => { saveEntry(entry); setEntryModalDate(null); }}
