@@ -1,11 +1,11 @@
 import { supabase } from "./lib/supabase";
-import type { AppData, AppSettings, WishlistItem, WishlistCategory, TodoItem } from "./types";
+import type { AppData, AppSettings, WishlistItem, WishlistCategory, TodoItem, Note } from "./types";
 import { todayISO } from "./utils";
 
 const DEFAULT_SETTINGS: AppSettings = {
   hourlyRate: 13.90,
   minijobLimit: 603,
-  visibleSections: { dashboard: true, minijob: true, todo: true, projects: true, wishlist: true, bucketlist: true },
+  visibleSections: { dashboard: true, minijob: true, todo: true, projects: true, wishlist: true, bucketlist: true, notes: true },
 };
 
 function defaultWishlist(): WishlistCategory[] {
@@ -19,6 +19,7 @@ export const DEFAULT_DATA: AppData = {
   projects: [],
   wishlist: defaultWishlist(),
   bucketlist: [{ id: "default-bucketlist", name: "Bucketlist", items: [], createdAt: new Date().toISOString() }],
+  notes: [],
 };
 
 function arr<T>(v: unknown): T[] {
@@ -53,6 +54,15 @@ export function normalizeData(raw: unknown): AppData {
     projects:   arr(r.projects),
     wishlist:   migrateWishlist(r.wishlist),
     bucketlist: arr(r.bucketlist),
+    notes:      arr<Partial<Note>>(r.notes).map((n) => ({
+      id:        n.id ?? crypto.randomUUID(),
+      title:     n.title ?? "",
+      content:   n.content ?? "",
+      category:  n.category ?? "",
+      pinned:    n.pinned ?? false,
+      createdAt: n.createdAt ?? new Date().toISOString(),
+      updatedAt: n.updatedAt ?? n.createdAt ?? new Date().toISOString(),
+    })),
   };
 }
 
@@ -105,7 +115,7 @@ export function exportJSON(data: AppData): void {
   URL.revokeObjectURL(url);
 }
 
-const DATA_KEYS = ["entries", "todos", "projects", "wishlist", "bucketlist"] as const;
+const DATA_KEYS = ["entries", "todos", "projects", "wishlist", "bucketlist", "notes"] as const;
 
 export function importJSON(file: File): Promise<AppData> {
   return new Promise((resolve, reject) => {
