@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { WorkEntry, AppSettings } from "../types";
 import { calcHours, fmtHours, todayISO } from "../utils";
 
@@ -11,33 +11,31 @@ interface Props {
   isModal?: boolean;
 }
 
+function valuesFor(date: string, entries: WorkEntry[]) {
+  const existing = entries.find((e) => e.date === date);
+  if (existing) return { start: existing.start, end: existing.end, pauseMin: String(existing.pauseMin) };
+  const last = [...entries].sort((a, b) => b.date.localeCompare(a.date))[0];
+  return { start: last?.start ?? "", end: last?.end ?? "", pauseMin: last ? String(last.pauseMin) : "0" };
+}
+
+/** Remount with `key={date}` to open the form for a different date. */
 export default function EntryForm({ settings, entries, onSave, onDelete, prefillDate, isModal }: Props) {
   const [date, setDate] = useState(prefillDate ?? todayISO());
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [pauseMin, setPauseMin] = useState("0");
+  const [initial] = useState(() => valuesFor(prefillDate ?? todayISO(), entries));
+  const [start, setStart] = useState(initial.start);
+  const [end, setEnd] = useState(initial.end);
+  const [pauseMin, setPauseMin] = useState(initial.pauseMin);
   const [error, setError] = useState("");
 
-  // Load existing entry when date changes; fall back to last entry's times for new dates
-  useEffect(() => {
-    const existing = entries.find((e) => e.date === date);
-    if (existing) {
-      setStart(existing.start);
-      setEnd(existing.end);
-      setPauseMin(String(existing.pauseMin));
-    } else {
-      const last = [...entries].sort((a, b) => b.date.localeCompare(a.date))[0];
-      setStart(last?.start ?? "");
-      setEnd(last?.end ?? "");
-      setPauseMin(last ? String(last.pauseMin) : "0");
-    }
+  // Load existing entry for the new date; fall back to last entry's times for new dates
+  function changeDate(next: string) {
+    const v = valuesFor(next, entries);
+    setDate(next);
+    setStart(v.start);
+    setEnd(v.end);
+    setPauseMin(v.pauseMin);
     setError("");
-  }, [date, entries]);
-
-  // Prefill when parent sends a date (calendar click)
-  useEffect(() => {
-    if (prefillDate) setDate(prefillDate);
-  }, [prefillDate]);
+  }
 
   const hours = (() => {
     try {
@@ -90,7 +88,7 @@ export default function EntryForm({ settings, entries, onSave, onDelete, prefill
               type="date"
               className="form-input"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => changeDate(e.target.value)}
             />
           </label>
 
@@ -182,7 +180,7 @@ export default function EntryForm({ settings, entries, onSave, onDelete, prefill
                 <tr
                   key={e.date}
                   className={`recent-row ${e.date === date ? "active" : ""}`}
-                  onClick={() => setDate(e.date)}
+                  onClick={() => changeDate(e.date)}
                 >
                   <td>{e.date}</td>
                   <td>{fmtHours(e.hours)}</td>

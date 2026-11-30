@@ -27,8 +27,10 @@ export function fmtHours(h: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")} h`;
 }
 
+/** Today's date as YYYY-MM-DD in the user's LOCAL time zone (not UTC). */
 export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 /** Returns a 6×7 grid of day numbers (0 = empty). Week starts on Monday. */
