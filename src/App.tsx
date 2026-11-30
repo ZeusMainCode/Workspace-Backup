@@ -1,6 +1,6 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import type { AppData, WorkEntry, AppSettings, TodoItem, TodoStatus, Project, WishlistCategory, BucketlistCategory } from "./types";
-import { DEFAULT_DATA, saveRemoteData, loadRemoteData, exportJSON, importJSON } from "./storage";
+import { DEFAULT_DATA, saveRemoteData, loadRemoteData, normalizeData, exportJSON, importJSON } from "./storage";
 import { todayISO } from "./utils";
 import { supabase } from "./lib/supabase";
 import EntryForm from "./components/EntryForm";
@@ -114,9 +114,13 @@ function GlobalSettingsModal({ settings, onSave, onClose, onExport, onImport }: 
   );
 }
 
+const SAVE_DEBOUNCE_MS = 500;
+
 export default function App() {
   const [data, setData] = useState<AppData>(DEFAULT_DATA);
   const [dataReady, setDataReady] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [section, setSection] = useState<Section>("dashboard");
   const [minijobTab, setMinijobTab] = useState<MinijobTab>("calendar");
   const [showSettings, setShowSettings] = useState(false);
@@ -128,6 +132,16 @@ export default function App() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [syncState, setSyncState] = useState<"idle" | "saving" | "error">("idle");
   const [needsPasswordSet, setNeedsPasswordSet] = useState(isInviteLink);
+
+  // ── Sync bookkeeping (refs: must not trigger renders) ────────────────────
+  const latestData = useRef(data);          // always the newest local state
+  const dirty = useRef(false);              // local changes not yet sent
+  const inFlight = useRef(0);               // saves currently running
+  const saveChain = useRef<Promise<void>>(Promise.resolve()); // serializes saves
+  const ownWrites = useRef(new Set<string>()); // updated_at values we wrote
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => { latestData.current = data; }, [data]);
 
   // Auth listener
   useEffect(() => {
@@ -143,163 +157,190 @@ export default function App() {
     });
 
     return () => subscription.unsubscribe();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Load remote data after login
+  // Load remote data after login. On error we do NOT fall back to defaults:
+  // saving would then overwrite the real data in Supabase.
   useEffect(() => {
     if (!loggedIn) return;
-    loadRemoteData().then((remote) => {
-      if (remote) setData(remote);
-      setDataReady(true);
-    });
-  }, [loggedIn]);
+    let cancelled = false;
+    loadRemoteData()
+      .then((remote) => {
+        if (cancelled) return;
+        setData(remote);
+        setLoadError(null);
+        setDataReady(true);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error("Supabase load error:", err);
+        setLoadError(err instanceof Error ? err.message : String(err));
+      });
+    return () => { cancelled = true; };
+  }, [loggedIn, loadAttempt]);
+
+  // ── Saving: one place, debounced, serialized ─────────────────────────────
+  const flushSave = useCallback(() => {
+    if (saveTimer.current) { clearTimeout(saveTimer.current); saveTimer.current = null; }
+    if (!dirty.current) return;
+    dirty.current = false;
+    const snapshot = latestData.current;
+    inFlight.current++;
+    saveChain.current = saveChain.current
+      .then(() => saveRemoteData(snapshot))
+      .then((updatedAt) => {
+        ownWrites.current.add(updatedAt);
+        if (inFlight.current === 1 && !dirty.current) setSyncState("idle");
+      })
+      .catch((err) => {
+        console.error("Supabase save error:", err);
+        dirty.current = true; // keep changes pending so the next edit/flush retries
+        setSyncState("error");
+      })
+      .finally(() => { inFlight.current--; });
+  }, []);
+
+  /** Apply a change to the data and schedule a save. */
+  const mutate = useCallback((fn: (prev: AppData) => AppData) => {
+    setData((prev) => fn(prev)); // pure updater – no side effects in here
+    dirty.current = true;
+    setSyncState("saving");
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(flushSave, SAVE_DEBOUNCE_MS);
+  }, [flushSave]);
+
+  // Don't lose debounced changes when the tab is hidden/closed
+  useEffect(() => {
+    const onHide = () => { if (document.visibilityState === "hidden") flushSave(); };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", flushSave);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", flushSave);
+    };
+  }, [flushSave]);
 
   // Realtime sync across devices
   useEffect(() => {
-    if (!loggedIn) return;
+    if (!loggedIn || !dataReady) return;
 
     let channel: ReturnType<typeof supabase.channel> | null = null;
+    let cancelled = false;
 
     supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) return;
+      if (!user || cancelled) return;
       channel = supabase
         .channel("user_data_realtime")
         .on(
           "postgres_changes",
           { event: "UPDATE", schema: "public", table: "user_data", filter: `user_id=eq.${user.id}` },
           (payload) => {
-            const remote = (payload.new as { data: AppData }).data;
-            if (remote) setData({ ...remote, todos: remote.todos ?? [], projects: remote.projects ?? [], wishlist: remote.wishlist ?? [] });
+            const row = payload.new as { data: unknown; updated_at?: string };
+            // Echo of our own save → ignore
+            if (row.updated_at && ownWrites.current.delete(row.updated_at)) return;
+            // We have newer local changes (pending or being saved) → ours win
+            if (dirty.current || inFlight.current > 0) return;
+            if (row.data) setData(normalizeData(row.data));
           }
         )
         .subscribe();
     });
 
-    return () => { if (channel) supabase.removeChannel(channel); };
-  }, [loggedIn]);
-
-  // ── update (defined before useCallbacks) ─────────────────────────────────
-  const update = useCallback((next: AppData) => {
-    setData(next);
-    setSyncState("saving");
-    saveRemoteData(next)
-      .then(() => setSyncState("idle"))
-      .catch((err) => { console.error("Supabase save error:", err); setSyncState("error"); });
-  }, []);
+    return () => { cancelled = true; if (channel) supabase.removeChannel(channel); };
+  }, [loggedIn, dataReady]);
 
   // ── Minijob handlers ──────────────────────────────────────────────────────
   const saveEntry = useCallback(
-    (entry: WorkEntry) => {
-      setData((prev) => {
-        const entries = prev.entries.filter((e) => e.date !== entry.date);
-        entries.push(entry);
-        entries.sort((a, b) => a.date.localeCompare(b.date));
-        const next = { ...prev, entries };
-        update(next);
-        return next;
-      });
-    },
-    [update]
+    (entry: WorkEntry) => mutate((prev) => {
+      const entries = prev.entries.filter((e) => e.date !== entry.date);
+      entries.push(entry);
+      entries.sort((a, b) => a.date.localeCompare(b.date));
+      return { ...prev, entries };
+    }),
+    [mutate]
   );
 
   const deleteEntry = useCallback(
-    (date: string) => {
-      setData((prev) => {
-        const next = { ...prev, entries: prev.entries.filter((e) => e.date !== date) };
-        update(next);
-        return next;
-      });
-    },
-    [update]
+    (date: string) => mutate((prev) => ({ ...prev, entries: prev.entries.filter((e) => e.date !== date) })),
+    [mutate]
   );
 
   const saveSettings = useCallback(
-    (settings: AppSettings) => {
-      setData((prev) => { const next = { ...prev, settings }; update(next); return next; });
-    },
-    [update]
+    (settings: AppSettings) => mutate((prev) => ({ ...prev, settings })),
+    [mutate]
   );
 
   // ── Todo handlers ─────────────────────────────────────────────────────────
   const addTodo = useCallback(
     (text: string) => {
       const item: TodoItem = { id: crypto.randomUUID(), text, done: false, status: "open", createdAt: new Date().toISOString() };
-      setData((prev) => { const next = { ...prev, todos: [item, ...prev.todos] }; update(next); return next; });
+      mutate((prev) => ({ ...prev, todos: [item, ...prev.todos] }));
     },
-    [update]
+    [mutate]
   );
 
   const setTodoStatus = useCallback(
-    (id: string, status: TodoStatus) => {
-      setData((prev) => {
-        const next = { ...prev, todos: prev.todos.map((t) => t.id === id ? { ...t, status, done: status === "done" } : t) };
-        update(next); return next;
-      });
-    },
-    [update]
+    (id: string, status: TodoStatus) =>
+      mutate((prev) => ({ ...prev, todos: prev.todos.map((t) => t.id === id ? { ...t, status, done: status === "done" } : t) })),
+    [mutate]
   );
 
   const editTodo = useCallback(
-    (id: string, text: string) => {
-      setData((prev) => {
-        const next = { ...prev, todos: prev.todos.map((t) => t.id === id ? { ...t, text } : t) };
-        update(next); return next;
-      });
-    },
-    [update]
+    (id: string, text: string) =>
+      mutate((prev) => ({ ...prev, todos: prev.todos.map((t) => t.id === id ? { ...t, text } : t) })),
+    [mutate]
   );
 
   const deleteTodo = useCallback(
-    (id: string) => {
-      setData((prev) => { const next = { ...prev, todos: prev.todos.filter((t) => t.id !== id) }; update(next); return next; });
-    },
-    [update]
+    (id: string) => mutate((prev) => ({ ...prev, todos: prev.todos.filter((t) => t.id !== id) })),
+    [mutate]
   );
 
-  const clearDoneTodos = useCallback(() => {
-    setData((prev) => { const next = { ...prev, todos: prev.todos.filter((t) => t.status !== "done") }; update(next); return next; });
-  }, [update]);
+  const clearDoneTodos = useCallback(
+    () => mutate((prev) => ({ ...prev, todos: prev.todos.filter((t) => t.status !== "done") })),
+    [mutate]
+  );
 
   // ── Project handlers ──────────────────────────────────────────────────────
   const saveProject = useCallback(
-    (project: Project) => {
-      setData((prev) => {
-        const projects = prev.projects.filter((p) => p.id !== project.id);
-        projects.push(project);
-        projects.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-        const next = { ...prev, projects };
-        update(next); return next;
-      });
-    },
-    [update]
+    (project: Project) => mutate((prev) => {
+      const projects = prev.projects.filter((p) => p.id !== project.id);
+      projects.push(project);
+      projects.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      return { ...prev, projects };
+    }),
+    [mutate]
   );
 
   const deleteProject = useCallback(
-    (id: string) => {
-      setData((prev) => { const next = { ...prev, projects: prev.projects.filter((p) => p.id !== id) }; update(next); return next; });
-    },
-    [update]
+    (id: string) => mutate((prev) => ({ ...prev, projects: prev.projects.filter((p) => p.id !== id) })),
+    [mutate]
   );
 
-  // ── Wishlist handlers ─────────────────────────────────────────────────────
+  // ── Wishlist / Bucketlist handlers ────────────────────────────────────────
   const updateWishlist = useCallback(
-    (wishlist: WishlistCategory[]) => {
-      setData((prev) => { const next = { ...prev, wishlist }; update(next); return next; });
-    },
-    [update]
+    (wishlist: WishlistCategory[]) => mutate((prev) => ({ ...prev, wishlist })),
+    [mutate]
   );
 
   const updateBucketlist = useCallback(
-    (bucketlist: BucketlistCategory[]) => {
-      setData((prev) => { const next = { ...prev, bucketlist }; update(next); return next; });
-    },
-    [update]
+    (bucketlist: BucketlistCategory[]) => mutate((prev) => ({ ...prev, bucketlist })),
+    [mutate]
   );
 
   // ── Early returns (after all hooks) ──────────────────────────────────────
   if (!authReady) return <div className="app-loading">Wird geladen…</div>;
   if (!loggedIn) return <LoginScreen />;
   if (needsPasswordSet) return <SetPasswordScreen onDone={() => setNeedsPasswordSet(false)} />;
+  if (loadError) {
+    return (
+      <div className="app-loading" style={{ flexDirection: "column", gap: "1rem", textAlign: "center", padding: "1rem" }}>
+        <p>⚠ Daten konnten nicht geladen werden.<br /><small>{loadError}</small></p>
+        <button className="btn btn-primary" onClick={() => { setLoadError(null); setLoadAttempt((n) => n + 1); }}>Erneut versuchen</button>
+      </div>
+    );
+  }
   if (!dataReady) return <div className="app-loading">Daten werden geladen…</div>;
 
   function handleEditFromTable(date: string) {
@@ -334,7 +375,10 @@ export default function App() {
     if (!file) return;
     try {
       const imported = await importJSON(file);
-      if (confirm("Alle vorhandenen Daten werden ersetzt. Fortfahren?")) update(imported);
+      if (confirm("Alle vorhandenen Daten werden ersetzt. Vorher wird automatisch ein Backup der aktuellen Daten heruntergeladen. Fortfahren?")) {
+        exportJSON(data);
+        mutate(() => imported);
+      }
     } catch (err) {
       alert(String(err));
     }
