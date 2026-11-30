@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import type { AppData, WorkEntry, AppSettings, TodoItem, TodoStatus, Project, WishlistCategory, BucketlistCategory } from "./types";
+import type { AppData, WorkEntry, AppSettings, TodoItem, TodoStatus, Project, WishlistCategory, BucketlistCategory, Note } from "./types";
 import { DEFAULT_DATA, saveRemoteData, loadRemoteData, normalizeData, exportJSON, importJSON } from "./storage";
 import { todayISO } from "./utils";
 import { supabase } from "./lib/supabase";
@@ -10,6 +10,7 @@ import TodoList from "./components/TodoList";
 import ProjectsView from "./components/ProjectsView";
 import WishlistView from "./components/WishlistView";
 import BucketlistView from "./components/BucketlistView";
+import NotesView from "./components/NotesView";
 import DashboardView from "./components/DashboardView";
 import LoginScreen from "./components/LoginScreen";
 import SetPasswordScreen from "./components/SetPasswordScreen";
@@ -18,7 +19,7 @@ import "./App.css";
 // Captured before Supabase clears the hash
 const isInviteLink = window.location.hash.includes("type=invite");
 
-type Section = "dashboard" | "minijob" | "todo" | "projects" | "wishlist" | "bucketlist";
+type Section = "dashboard" | "minijob" | "todo" | "projects" | "wishlist" | "bucketlist" | "notes";
 type MinijobTab = "calendar" | "table";
 
 const SECTION_LABELS: Record<string, string> = {
@@ -28,6 +29,7 @@ const SECTION_LABELS: Record<string, string> = {
   projects:   "🗂️ Projekte",
   wishlist:   "🎁 Wunschliste",
   bucketlist: "🎯 Bucketlist",
+  notes:      "📝 Notizen",
 };
 
 function SettingsModal({ settings, onSave, onClose }: { settings: AppSettings; onSave: (s: AppSettings) => void; onClose: () => void }) {
@@ -75,6 +77,7 @@ function GlobalSettingsModal({ settings, onSave, onClose, onExport, onImport }: 
     projects:   sv?.projects   ?? true,
     wishlist:   sv?.wishlist   ?? true,
     bucketlist: sv?.bucketlist ?? true,
+    notes:      sv?.notes      ?? true,
   });
 
   function toggleSection(key: keyof typeof visible) {
@@ -329,6 +332,11 @@ export default function App() {
     [mutate]
   );
 
+  const updateNotes = useCallback(
+    (notes: Note[]) => mutate((prev) => ({ ...prev, notes })),
+    [mutate]
+  );
+
   // ── Early returns (after all hooks) ──────────────────────────────────────
   if (!authReady) return <div className="app-loading">Wird geladen…</div>;
   if (!loggedIn) return <LoginScreen />;
@@ -352,11 +360,11 @@ export default function App() {
   }
 
   const _sv = data.settings.visibleSections;
-  const vs = { dashboard: _sv?.dashboard ?? true, minijob: _sv?.minijob ?? true, todo: _sv?.todo ?? true, projects: _sv?.projects ?? true, wishlist: _sv?.wishlist ?? true, bucketlist: _sv?.bucketlist ?? true };
+  const vs = { dashboard: _sv?.dashboard ?? true, minijob: _sv?.minijob ?? true, todo: _sv?.todo ?? true, projects: _sv?.projects ?? true, wishlist: _sv?.wishlist ?? true, bucketlist: _sv?.bucketlist ?? true, notes: _sv?.notes ?? true };
 
   // If current section was hidden, jump to first visible one
   if (!vs[section]) {
-    const first = (["dashboard", "minijob", "todo", "projects", "wishlist", "bucketlist"] as Section[]).find((s) => vs[s]);
+    const first = (["dashboard", "minijob", "todo", "projects", "wishlist", "bucketlist", "notes"] as Section[]).find((s) => vs[s]);
     if (first) setSection(first);
   }
 
@@ -472,6 +480,17 @@ export default function App() {
             >
               <span className="sidebar-icon">🎯</span>
               {sidebarOpen && <span className="sidebar-label">Bucketlist</span>}
+            </button>
+          )}
+
+          {vs.notes && (
+            <button
+              className={`sidebar-item ${section === "notes" ? "active" : ""}`}
+              onClick={() => setSection("notes")}
+              title="Notizen"
+            >
+              <span className="sidebar-icon">📝</span>
+              {sidebarOpen && <span className="sidebar-label">Notizen</span>}
             </button>
           )}
         </nav>
@@ -599,6 +618,17 @@ export default function App() {
                 categories={data.bucketlist ?? []}
                 onUpdate={updateBucketlist}
               />
+            </main>
+          </>
+        )}
+
+        {section === "notes" && (
+          <>
+            <header className="topbar">
+              <h1 className="topbar-title">📝 Notizen</h1>
+            </header>
+            <main className="app-main">
+              <NotesView notes={data.notes} onUpdate={updateNotes} />
             </main>
           </>
         )}

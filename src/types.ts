@@ -17,6 +17,7 @@ export interface AppSettings {
     projects: boolean;
     wishlist: boolean;
     bucketlist: boolean;
+    notes?: boolean;
   };
 }
 
@@ -92,6 +93,16 @@ export interface BucketlistCategory {
   createdAt: string;
 }
 
+export interface Note {
+  id: string;
+  title: string;
+  content: string;
+  category: string; // "" = keine
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppData {
   settings: AppSettings;
   entries: WorkEntry[];
@@ -99,4 +110,5 @@ export interface AppData {
   projects: Project[];
   wishlist: WishlistCategory[];
   bucketlist: BucketlistCategory[];
+  notes: Note[];
 }
